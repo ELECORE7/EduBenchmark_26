@@ -18,6 +18,7 @@ import {
 	withRunLock,
 	writeQuarantine,
 } from "./store.ts";
+import { runTextCommand } from "./text-eval/cli.ts";
 
 const help = `EduBench evaluates Gaokao choice questions through Pi.
 
@@ -29,8 +30,24 @@ Usage
     [--concurrency <count>] [--resume <runDir>] [--tui]
   edubench report --run-dir <dir>
   edubench compare --base <runDir> --target <runDir> [--allow-protocol-mismatch]
+  edubench text-run --blind <path> --no-shuffle --split <train|dev|test>
+    --model <id> --model-version <version> --base-url <url>
+    --thinking <off|high> --max-tokens <count>
+    [--temperature <x>] [--top-p <x>] [--top-k <n>] [--min-p <x>]
+    [--presence-penalty <0..2>]
+    [--expected-dataset-sha256 <sha256>] [--output-dir <dir>]
+    [--concurrency <count>] [--resume <runDir>]
+    [--model-file <gguf> --expected-model-sha256 <sha256>]
+    [--server-props <props.json> --backend-build <build>]
+  edubench seal-run --run-dir <dir> [--receipt-out <receipt.json>]
+  edubench score --run-dir <dir> --gold <path> [--out-dir <dir>]
+    [--scoring-config <json>] [--allow-incomplete-draft]
+  edubench compare-predictions --base <Predictions.json> --target <Predictions.json>
+    --blind <blind.json> [--base-audit <ScoringAudit.json>] [--target-audit <ScoringAudit.json>]
+    [--out <comparison.json>] [--scoring-config <json>]
 
 --variant-pairs validates links or runs only linked originals and variants, without shuffling.
+text-run is the text-only blind evaluation entry; it never accepts gold answers or shuffling.
 `;
 
 const outputDefault = "edubench-results";
@@ -61,6 +78,11 @@ async function main(args: string[]): Promise<number> {
 			return report(commandArgs);
 		case "compare":
 			return compare(commandArgs);
+		case "text-run":
+		case "seal-run":
+		case "score":
+		case "compare-predictions":
+			return runTextCommand(command, commandArgs);
 		default:
 			throw new Error(`Unknown command ${JSON.stringify(command)}. Run edubench --help for usage.`);
 	}
