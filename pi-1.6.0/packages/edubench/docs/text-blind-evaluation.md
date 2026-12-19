@@ -1,4 +1,6 @@
-# 文字题库盲评链路（text-v1）
+# 历史文字题库盲评协议（text-collect-v1）
+
+> 期末统一入口、流式预检、并发选档、续跑和评分请见[新版运行指南](../../../../qwen35-eval-kit/AGENT_DELIVERY_README.md)。此页保留旧版设计及历史验证记录。新建任务默认 v2，复现本页所有旧版 `text-run` 示例须显式加入 `--collection-protocol text-collect-v1`。
 
 本包保留原有 Pi 选项题评测命令（`validate` / `run` / `report` / `compare`）作为旧功能回归路径；正式文字题库盲评使用新增的独立入口：
 

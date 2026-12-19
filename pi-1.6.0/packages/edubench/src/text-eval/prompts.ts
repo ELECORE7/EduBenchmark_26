@@ -196,8 +196,8 @@ export function buildRequestBody(input: {
 	readonly seed: number;
 	readonly includeTools: boolean;
 	readonly questionType?: TextQuestionType;
-}): CompletionRequestBody {
-	const body: CompletionRequestBody = {
+}): CompletionRequestBody & { readonly chat_template_kwargs: { readonly enable_thinking: boolean } } {
+	return {
 		model: input.model_id,
 		messages: input.messages,
 		temperature: input.decoding.temperature,
@@ -216,7 +216,6 @@ export function buildRequestBody(input: {
 				}
 			: {}),
 	};
-	return body;
 }
 
 export function requestSha256(body: CompletionRequestBody): string {

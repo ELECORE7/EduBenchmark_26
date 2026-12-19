@@ -2,13 +2,24 @@
 
 import { execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { appendFileSync, createReadStream, existsSync, mkdirSync } from "node:fs";
+import {
+	appendFileSync,
+	closeSync,
+	createReadStream,
+	existsSync,
+	fsyncSync,
+	mkdirSync,
+	openSync,
+	writeSync,
+} from "node:fs";
 import { mkdir, readdir, readFile, rename, rm, truncate, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import lockfile from "proper-lockfile";
 import { parseBlindDataset } from "./blind.ts";
 import { sanitizeServerProps, serverPropsIdentitySha256, validateSanitizedServerPropsSummary } from "./config.ts";
+import { inferenceRuntime, thinkingObservation, validateInference } from "./inference.ts";
+import { sha256File } from "./model-identity.ts";
 import { canonicalJson, isPlainObject, sanitizeUrlForLog, sha256Hex } from "./normalization.ts";
 import {
 	buildInitialMessages,
@@ -52,7 +63,15 @@ import {
 	RUN_PROTOCOL_VERSION_V2,
 	typeLabelV2,
 } from "./prompts-v2.ts";
-import { analyzeCompletionV10, analyzeCompletionV11, phaseBCandidateOf, RECOVERY_VERSION_V10 } from "./recovery-v8.ts";
+import { parsePhaseBSubmission, phaseBCandidateOf, RECOVERY_VERSION_V10, RECOVERY_VERSION_V11 } from "./recovery-v8.ts";
+import {
+	collectorFor,
+	RECOVERY_VERSION_V12,
+	RECOVERY_VERSION_V13,
+	RECOVERY_VERSION_V14,
+	verifyTranscription,
+} from "./recovery-v12.ts";
+import { contextRefusal, outputBudget, retryPlan } from "./request-policy.ts";
 import {
 	ANOMALY_REASONS,
 	type AnomalyReason,
@@ -63,6 +82,7 @@ import {
 	type DecodingConfig,
 	type EventBase,
 	type ImmutableProtocolFields,
+	type InferenceRuntime,
 	type ParsedCompletion,
 	type PhaseBMode,
 	type PredictionSplit,
@@ -112,6 +132,7 @@ export type BuildProtocolInput = {
 	readonly phaseBMode?: PhaseBMode;
 	readonly phaseBMaxTokens?: number;
 	readonly idleTimeoutMs?: number;
+	readonly inference?: Partial<InferenceRuntime>;
 	readonly noReinference?: boolean;
 };
 
@@ -133,14 +154,15 @@ export function buildProtocol(input: BuildProtocolInput): TextProtocol {
 	const v2 = input.collectionProtocol === COLLECTION_PROTOCOL_V2;
 	const promptFields = v2 ? protocolPromptFieldsV2() : protocolPromptFields();
 	const phaseBMode: PhaseBMode | undefined = v2
-		? (input.phaseBMode ?? (input.phaseBEnabled === false ? "off" : "shadow"))
+		? (input.phaseBMode ?? (input.phaseBEnabled === false ? "off" : "active"))
 		: undefined;
 	const v2Extra = v2
 		? {
 				phase_b_enabled: phaseBMode !== "off",
 				phase_b_mode: phaseBMode,
 				phase_b_max_tokens: input.phaseBMaxTokens ?? PHASE_B_MAX_TOKENS_CAP,
-				idle_timeout_ms: input.idleTimeoutMs ?? IDLE_TIMEOUT_DEFAULT_MS,
+				idle_timeout_ms: input.idleTimeoutMs ?? Math.min(input.timeoutMs, IDLE_TIMEOUT_DEFAULT_MS),
+				inference: inferenceRuntime(input.timeoutMs, input.inference),
 			}
 		: {};
 	const noReinferenceExtra = !v2 && input.noReinference === true ? { no_reinference: true } : {};
@@ -213,6 +235,7 @@ function immutableFields(protocol: TextProtocol): ImmutableProtocolFields {
 		phase_b_mode: protocol.phase_b_mode,
 		phase_b_max_tokens: protocol.phase_b_max_tokens,
 		idle_timeout_ms: protocol.idle_timeout_ms,
+		...(protocol.inference ? { inference: protocol.inference } : {}),
 	};
 }
 
@@ -309,7 +332,14 @@ export function validateProtocol(value: unknown): TextProtocol {
 		if (value.prompt_sha256 !== currentV2.promptSha256 || value.tool_schema_sha256 !== currentV2.toolSchemaSha256) {
 			throw new StorageError("Saved prompt or tool schema fingerprint does not match this build");
 		}
-		if (value.recovery_version !== RECOVERY_VERSION_V2 && value.recovery_version !== RECOVERY_VERSION_V10) {
+		if (
+			value.recovery_version !== RECOVERY_VERSION_V2 &&
+			value.recovery_version !== RECOVERY_VERSION_V12 &&
+			value.recovery_version !== RECOVERY_VERSION_V13 &&
+			value.recovery_version !== RECOVERY_VERSION_V14 &&
+			value.recovery_version !== RECOVERY_VERSION_V10 &&
+			value.recovery_version !== RECOVERY_VERSION_V11
+		) {
 			throw new StorageError("Unsupported recovery_version");
 		}
 		if (value.collection_protocol !== COLLECTION_PROTOCOL_V2)
@@ -411,6 +441,18 @@ export function validateProtocol(value: unknown): TextProtocol {
 		throw new StorageError("Invalid protocol_hash");
 	}
 	const protocol = value as unknown as TextProtocol;
+	if (
+		protocol.recovery_version === RECOVERY_VERSION_V2 ||
+		protocol.recovery_version === RECOVERY_VERSION_V14 ||
+		protocol.recovery_version === RECOVERY_VERSION_V13 ||
+		protocol.recovery_version === RECOVERY_VERSION_V12
+	) {
+		if (protocol.inference?.backend === "openai-compatible" && (decoding.top_k !== 0 || decoding.min_p !== 0))
+			throw new StorageError("Portable OpenAI protocol cannot claim top_k or min_p controls");
+		if (protocol.timeout_ms > 2147483647 || protocol.retry_backoff_ms > 2147483647)
+			throw new StorageError("Timeout outside timer range");
+		validateInference(protocol.inference, protocol.thinking, protocol.timeout_ms, protocol.concurrency);
+	} else if ("inference" in value) throw new StorageError("Inference runtime requires the current recovery version");
 	const expected = protocolHashFor(protocol);
 	if (expected !== protocol.protocol_hash) throw new StorageError("Saved protocol hash mismatch");
 	return protocol;
@@ -492,11 +534,7 @@ export function isGitWorktreeClean(): boolean {
 	}
 }
 
-export async function sha256File(path: string): Promise<string> {
-	const hash = createHash("sha256");
-	for await (const chunk of createReadStream(path)) hash.update(chunk as Buffer);
-	return hash.digest("hex");
-}
+export { sha256File } from "./model-identity.ts";
 
 /** Timing record written after the final store.flush() for same-process monotonic timing. */
 export type RunTimingRecord = {
@@ -756,6 +794,8 @@ export class RunStore {
 	private terminalWriteChain: Promise<void>;
 	private terminalsDirty: boolean;
 	private retainedHeavyChars: number;
+	private readonly blindIds: Set<string>;
+	private readonly streamDescriptors = new Map<string, number>();
 
 	private constructor(input: {
 		runDir: string;
@@ -771,6 +811,7 @@ export class RunStore {
 		this.runDir = input.runDir;
 		this.protocol = input.protocol;
 		this.blind = input.blind;
+		this.blindIds = new Set(input.blind.questions.map((q) => q.id));
 		this.snapshot = input.snapshot;
 		this.events = input.events;
 		this.eventsByQuestion = input.eventsByQuestion;
@@ -840,13 +881,32 @@ export class RunStore {
 		} as unknown as RunEvent) as RecoveryDecisionEvent;
 	}
 
-	/** Persists one decoded streaming chunk/event durably before the attempt finishes. */
+	/** Write through to the OS for process-crash recovery. Sync the descriptor before committing its result. */
 	appendStreamRecord(attemptId: string, record: unknown): void {
 		if (!RUN_ID_PATTERN.test(attemptId)) throw new StorageError("Invalid stream attempt_id");
-		const dir = join(this.runDir, "streams");
-		mkdirSync(dir, { recursive: true });
-		const line = JSON.stringify({ attempt_id: attemptId, ts: new Date().toISOString(), record });
-		appendFileSync(join(dir, `${attemptId}.jsonl`), `${line}\n`, { encoding: "utf8", flush: true });
+		let fd = this.streamDescriptors.get(attemptId);
+		if (fd === undefined) {
+			const dir = join(this.runDir, "streams");
+			mkdirSync(dir, { recursive: true });
+			fd = openSync(join(dir, `${attemptId}.jsonl`), "a", 0o600);
+			this.streamDescriptors.set(attemptId, fd);
+		}
+		const bytes = Buffer.from(`${JSON.stringify({ attempt_id: attemptId, ts: new Date().toISOString(), record })}\n`);
+		for (let offset = 0; offset < bytes.length; ) {
+			const written = writeSync(fd, bytes, offset, bytes.length - offset);
+			if (!written) throw new StorageError("Short stream write");
+			offset += written;
+		}
+	}
+	finishStream(attemptId: string): void {
+		const fd = this.streamDescriptors.get(attemptId);
+		if (fd === undefined) return;
+		this.streamDescriptors.delete(attemptId);
+		try {
+			fsyncSync(fd);
+		} finally {
+			closeSync(fd);
+		}
 	}
 
 	private append(input: RunEvent): RunEvent {
@@ -908,7 +968,7 @@ export class RunStore {
 	}
 
 	async writeTerminal(terminal: TerminalState): Promise<void> {
-		validateTerminal(terminal, this.blind);
+		validateTerminal(terminal, this.blindIds);
 		const existing = this.terminals.get(terminal.question_id);
 		if (existing) {
 			if (canonicalJson(existing) === canonicalJson(terminal)) return;
@@ -934,6 +994,7 @@ export class RunStore {
 	}
 
 	async flush(): Promise<void> {
+		for (const id of this.streamDescriptors.keys()) this.finishStream(id);
 		if (this.terminalsDirty) {
 			await this.persistTerminals();
 		} else {
@@ -946,8 +1007,8 @@ export class RunStore {
 	}
 }
 
-function validateTerminal(terminal: TerminalState, blind: BlindDataset): void {
-	if (typeof terminal.question_id !== "string" || !blind.questions.some((q) => q.id === terminal.question_id)) {
+function validateTerminal(terminal: TerminalState, ids: { has(id: string): boolean }): void {
+	if (typeof terminal.question_id !== "string" || !ids.has(terminal.question_id)) {
 		throw new StorageError("Terminal references unknown question id");
 	}
 	if (terminal.outcome !== "valid" && terminal.outcome !== "anomaly")
@@ -1030,7 +1091,11 @@ function validateIntentRequest(
 	question: BlindQuestion,
 	priorEvents?: readonly RunEvent[],
 ): void {
-	if (typeof event.attempt_id !== "string" || event.attempt_id.length === 0) {
+	if (
+		typeof event.attempt_id !== "string" ||
+		event.attempt_id.length === 0 ||
+		(isV2Protocol(protocol) && !RUN_ID_PATTERN.test(event.attempt_id))
+	) {
 		throw new StorageError("Invalid attempt_id in request intent");
 	}
 	if (typeof event.request_sha256 !== "string" || !SHA_PATTERN.test(event.request_sha256)) {
@@ -1110,16 +1175,38 @@ function validateV2IntentRequest(
 	const request = event.request as unknown as CompletionRequestBody;
 	const basePhase = event.base_phase;
 	if (event.phase === "t_retry") {
-		throw new StorageError("t_retry is disabled in text-run-v3; uncertain transport retries are forbidden");
+		const previous = priorEvents?.findLast((e) => e.type === "request_intent");
+		const result = priorEvents?.findLast((e) => e.type === "request_result");
+		const plan =
+			previous && result && result.attempt_id === previous.attempt_id ? retryPlan(protocol, previous, result) : null;
+		if (!plan || canonicalJson(plan.budget ?? null) !== canonicalJson(event.context_budget ?? null))
+			throw new StorageError("v2 retry requires a prior retryable non-answer with the same budget");
+	} else if (event.context_budget !== undefined) {
+		const budget = event.context_budget;
+		if (
+			!isPlainObject(budget) ||
+			!protocol.inference ||
+			budget.source !== "tokenizer" ||
+			budget.context_window !== protocol.inference.context_window ||
+			!Number.isSafeInteger(budget.prompt_tokens) ||
+			budget.prompt_tokens < 1 ||
+			budget.prompt_tokens >= budget.context_window
+		)
+			throw new StorageError("Invalid tokenizer context budget");
 	}
 	if (basePhase === "c_continue") {
 		throw new StorageError("c_continue is disabled in text-run-v3; no unproven prefix continuation");
 	}
 	if (basePhase === "a_solve") {
 		const expected = buildV2ARequestBody({
+			control: protocol.inference?.thinking_control,
+			backend: protocol.inference?.backend,
 			model_id: protocol.model_id,
 			thinking: protocol.thinking,
-			decoding: protocol.decoding,
+			decoding: {
+				...protocol.decoding,
+				max_tokens: outputBudget(protocol.decoding.max_tokens, event.context_budget),
+			},
 			messages: buildAPromptMessages(question),
 			seed,
 		});
@@ -1152,8 +1239,7 @@ function validateV2IntentRequest(
 		if (aResult.partial === true || aCompletion.finishReason !== "stop") {
 			throw new StorageError("v2 B request requires a complete normal-stop Phase A response");
 		}
-		const analyzeFill =
-			protocol.recovery_version === RECOVERY_VERSION_V10 ? analyzeCompletionV10 : analyzeCompletionV11;
+		const analyzeFill = collectorFor(protocol);
 		const dOutcome = analyzeFill(question, aCompletion);
 		const candidate = phaseBCandidateOf(dOutcome);
 		if (!candidate || candidate.channel !== "content") {
@@ -1190,11 +1276,16 @@ function validateV2IntentRequest(
 			throw new StorageError("v2 B request is missing the frozen user_summary structure");
 		}
 		const expected = buildV2BRequestBody({
+			control: protocol.inference?.thinking_control,
+			backend: protocol.inference?.backend,
 			model_id: protocol.model_id,
 			question,
 			messages: expectedMessages,
 			seed,
-			maxTokens: phaseBBudget(question, protocol.phase_b_max_tokens ?? PHASE_B_MAX_TOKENS_CAP),
+			maxTokens: outputBudget(
+				phaseBBudget(question, protocol.phase_b_max_tokens ?? PHASE_B_MAX_TOKENS_CAP),
+				event.context_budget,
+			),
 		});
 		if (canonicalJson(request) !== canonicalJson(expected)) {
 			throw new StorageError("v2 B request does not match the frozen greedy/schema settings");
@@ -1244,6 +1335,53 @@ function mutableMeta(validator: StreamingValidator, questionId: string): Mutable
 	return meta;
 }
 
+/** Re-establish the exceptional routes into the valid denominator before sealing or scoring. */
+function verifyRecoveredTerminal(
+	protocol: TextProtocol,
+	question: BlindQuestion,
+	terminal: TerminalState,
+	events: readonly RunEvent[],
+): void {
+	const results = events.filter(
+		(e): e is RequestResultEvent => e.type === "request_result" && e.status === "response",
+	);
+	const a = results.find((event) => event.base_phase === "a_solve");
+	if (!a?.response) throw new StorageError("Valid v2 terminal lacks an A response");
+	const b = results.find((event) => event.base_phase === "b_submit");
+	const errors = isPlainObject(a.stream_meta) ? Number(a.stream_meta.protocol_errors ?? 0) : 0;
+	const outcome = collectorFor(protocol)(question, a.response, { partial: a.partial, protocolErrors: errors });
+	if (
+		terminal.stage === "D" &&
+		outcome.status === "valid" &&
+		!b &&
+		outcome.source === terminal.source &&
+		canonicalJson(outcome.prediction) === canonicalJson(terminal.prediction)
+	)
+		return;
+	if (
+		terminal.stage === "V" &&
+		protocol.phase_b_mode === "active" &&
+		b?.response &&
+		!b.partial &&
+		!b.response.toolCalls.length &&
+		thinkingObservation(b.response) === "no_visible_reasoning" &&
+		terminal.source === "v2_phase_b_verified" &&
+		!a.partial &&
+		a.response.finishReason === "stop"
+	) {
+		const verified = verifyTranscription({
+			question,
+			phaseA: a.response,
+			dOutcome: outcome,
+			submission: parsePhaseBSubmission(question, b.response.content),
+			phaseB: b.response,
+		});
+		if (verified.status === "accepted" && canonicalJson(verified.prediction) === canonicalJson(terminal.prediction))
+			return;
+	}
+	throw new StorageError("Valid terminal does not match deterministic recovery or verified transcription");
+}
+
 function consumeEvent(validator: StreamingValidator, event: RunEvent, protocol: TextProtocol): void {
 	const question = validator.questionById.get(event.question_id);
 	if (!question) throw new StorageError("Event references unknown question");
@@ -1260,7 +1398,9 @@ function consumeEvent(validator: StreamingValidator, event: RunEvent, protocol: 
 			if (!V2_BASE_PHASES.has(event.base_phase) || !V2_ATTEMPT_PHASES.has(event.phase)) {
 				throw new StorageError("Invalid v2 phase in request intent");
 			}
-			const prior = [...validator.intents.values()].filter((intent) => intent.question_id === event.question_id);
+			const prior = (validator.activeByQuestion.get(event.question_id) ?? []).filter(
+				(e) => e.type === "request_intent",
+			);
 			const counts = { a_solve: 0, b_submit: 0, c_continue: 0 };
 			for (const intent of prior) {
 				if (intent.base_phase === "a_solve") counts.a_solve++;
@@ -1270,7 +1410,7 @@ function consumeEvent(validator: StreamingValidator, event: RunEvent, protocol: 
 			if (event.base_phase === "c_continue") {
 				throw new StorageError("c_continue is disabled in text-run-v3");
 			}
-			if (event.base_phase === "a_solve" && counts.a_solve > 0) {
+			if (event.base_phase === "a_solve" && counts.a_solve > 0 && event.phase !== "t_retry") {
 				throw new StorageError("v2 allows only one independent a_solve attempt per question");
 			}
 			if (event.base_phase === "b_submit" && counts.a_solve === 0) {
@@ -1345,6 +1485,12 @@ function consumeEvent(validator: StreamingValidator, event: RunEvent, protocol: 
 				throw new StorageError("Response result is missing saved completion fields");
 			}
 			if (isV2Protocol(protocol)) {
+				if (
+					protocol.inference &&
+					event.thinking_observation !== undefined &&
+					event.thinking_observation !== thinkingObservation(response)
+				)
+					throw new StorageError("Thinking observation disagrees with saved response");
 				if (response.finishReason.trim().length === 0) {
 					throw new StorageError("v2 response finishReason must not be empty");
 				}
@@ -1361,14 +1507,14 @@ function consumeEvent(validator: StreamingValidator, event: RunEvent, protocol: 
 			const rawResponse = response.raw ?? null;
 			validator.rawResponsesHash.update(`${canonicalJson(rawResponse)}\n`);
 		} else if (event.status === "fatal_error") {
-			meta.fatalError = true;
+			if (!isV2Protocol(protocol) || !contextRefusal(event.http_status, event.raw_text)) meta.fatalError = true;
 		}
 		meta.resultCount++;
 		meta.openIntentCount--;
 		validator.resultCount++;
 		validator.results.add(event.attempt_id);
 	} else if (event.type === "terminal") {
-		validateTerminal(event.terminal, validator.blind);
+		validateTerminal(event.terminal, validator.questionById);
 		if (event.terminal.question_id !== event.question_id) {
 			throw new StorageError("Terminal event question_id does not match its payload");
 		}
@@ -1391,6 +1537,13 @@ function consumeEvent(validator: StreamingValidator, event: RunEvent, protocol: 
 		}
 		if (event.terminal.outcome === "valid") {
 			if (meta.responseCount === 0) throw new StorageError("Valid terminal has no response result");
+			if (protocol.inference && !existing)
+				verifyRecoveredTerminal(
+					protocol,
+					question,
+					event.terminal,
+					validator.activeByQuestion.get(event.question_id) ?? [],
+				);
 		} else if (event.terminal.anomaly_reason === "request_failed") {
 			if (meta.responseCount !== 0) {
 				// v2 may persist a stalled/timed-out partial response prefix under a response result;
@@ -1586,7 +1739,7 @@ async function loadTerminals(
 		if (!isPlainObject(value)) throw new StorageError("Invalid terminal entry in terminals.json");
 		const terminal = value as unknown as TerminalState;
 		if (terminal.question_id !== id) throw new StorageError("terminals.json key/question mismatch");
-		validateTerminal(terminal, blind);
+		validateTerminal(terminal, blindIds);
 		index.set(id, terminal);
 	}
 	for (const [id, terminal] of index) {
@@ -1650,6 +1803,7 @@ export type SealRecordV2 = SealRecordBase & {
 	readonly phase_b_mode: PhaseBMode;
 	readonly idle_timeout_ms: number;
 	readonly streams_sha256: string;
+	readonly preflight_sha256?: string;
 };
 
 export type SealRecord = SealRecordV1 | SealRecordV2;
@@ -1659,12 +1813,46 @@ export type SealVerification = {
 	readonly sealSha256: string;
 };
 
+async function verifiedPreflightHash(store: RunStore): Promise<string> {
+	const names = (await readdir(store.runDir)).filter((name) => /^preflight-\d+\.json$/u.test(name)).sort();
+	if (!names.length) throw new StorageError("Formal streaming run lacks preflight evidence");
+	const hash = createHash("sha256");
+	for (const name of names) {
+		const raw = await readFile(join(store.runDir, name));
+		const report: unknown = JSON.parse(raw.toString("utf8"));
+		if (
+			!isPlainObject(report) ||
+			report.protocol !== store.protocol.collection_protocol ||
+			report.thinking !== store.protocol.thinking ||
+			report.control !== store.protocol.inference?.thinking_control ||
+			report.thinking_observed !== (store.protocol.thinking === "high") ||
+			!Array.isArray(report.attempts) ||
+			report.attempts.length < 3 ||
+			report.attempts.some((p) => !isPlainObject(p) || p.requested_model !== store.protocol.model_id) ||
+			(store.protocol.phase_b_enabled && !isPlainObject(report.phase_b))
+		)
+			throw new StorageError("Preflight evidence does not match run");
+		hash.update(name).update(raw);
+	}
+	const observed = store.events.filter(
+		(e): e is RequestResultEvent =>
+			e.type === "request_result" && e.base_phase === "a_solve" && e.status === "response",
+	);
+	if (
+		observed.length &&
+		(store.protocol.thinking === "high") !== observed.some((e) => e.thinking_observation === "reasoning")
+	)
+		throw new StorageError("Thinking evidence contradicts the requested mode");
+	return hash.digest("hex");
+}
+
 async function computeStreamsSha256(runDir: string): Promise<string> {
 	const streamsDir = join(runDir, "streams");
 	let entries: string[];
 	try {
 		entries = await readdir(streamsDir);
-	} catch {
+	} catch (error) {
+		if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
 		return sha256Hex("");
 	}
 	const hash = createHash("sha256");
@@ -1730,6 +1918,9 @@ async function computeSealRecord(runDir: string, store: RunStore, sealedAt: stri
 			phase_b_mode: phaseBModeOf(protocol),
 			idle_timeout_ms: protocol.idle_timeout_ms ?? IDLE_TIMEOUT_DEFAULT_MS,
 			streams_sha256: await computeStreamsSha256(runDir),
+			...(protocol.split === "test" && protocol.inference
+				? { preflight_sha256: await verifiedPreflightHash(store) }
+				: {}),
 		};
 	}
 	return { ...base, seal_version: "text-seal-v1" };
@@ -2010,17 +2201,41 @@ export async function readStreamRecords(runDir: string, attemptId: string): Prom
 	let raw: string;
 	try {
 		raw = await readFile(join(resolve(runDir), "streams", `${attemptId}.jsonl`), "utf8");
-	} catch {
-		return [];
+	} catch (error) {
+		if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+		throw error;
 	}
 	const records: unknown[] = [];
-	for (const line of raw.split("\n")) {
+	const lines = raw.split("\n");
+	let done = false;
+	for (const [index, line] of lines.entries()) {
 		if (!line.trim()) continue;
+		let entry: unknown;
 		try {
-			records.push(JSON.parse(line) as unknown);
+			entry = JSON.parse(line);
 		} catch {
-			// Ignore a torn trailing stream record during recovery; the result event carries the partial text.
+			if (index === lines.length - 1) break;
+			throw new StorageError("Corrupt stream record before EOF");
 		}
+		if (
+			!isPlainObject(entry) ||
+			entry.attempt_id !== attemptId ||
+			!isPlainObject(entry.record) ||
+			!["sse_chunk", "token", "finish", "usage", "done"].includes(String(entry.record.kind))
+		)
+			throw new StorageError("Invalid stream record or attempt id");
+		const event = entry.record;
+		if (
+			done ||
+			(event.kind === "sse_chunk" && typeof event.text !== "string") ||
+			(event.kind === "finish" && typeof event.finish_reason !== "string") ||
+			(event.kind === "token" &&
+				(typeof event.delta !== "string" ||
+					!["content", "reasoning_content", "tool_calls"].includes(String(event.channel))))
+		)
+			throw new StorageError("Invalid stream payload or event after DONE");
+		if (event.kind === "done") done = true;
+		records.push(entry);
 	}
 	return records;
 }

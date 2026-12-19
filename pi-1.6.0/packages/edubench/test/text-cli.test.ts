@@ -207,6 +207,8 @@ describe("text-run CLI contract", () => {
 		const runsDir = join(root, "runs");
 		const commonArgs = [
 			"text-run",
+			"--collection-protocol",
+			"text-collect-v1",
 			"--blind",
 			blindPath,
 			"--no-shuffle",
@@ -495,6 +497,8 @@ describe("text-run CLI contract", () => {
 		const mock = await startBehaviorServer();
 		const run = await cli([
 			"text-run",
+			"--collection-protocol",
+			"text-collect-v1",
 			"--blind",
 			blindPath,
 			"--no-shuffle",
@@ -542,6 +546,8 @@ describe("text-run CLI contract", () => {
 		const mock = await startBehaviorServer();
 		const run = await cli([
 			"text-run",
+			"--collection-protocol",
+			"text-collect-v1",
 			"--blind",
 			blindPath,
 			"--no-shuffle",

@@ -21,6 +21,25 @@ export const ANOMALY_REASONS: readonly AnomalyReason[] = [
 
 export type ThinkingMode = "off" | "high";
 
+export type ThinkingControl = "enable_thinking" | "thinking" | "reasoning_effort" | "none";
+export type Backend = "llama.cpp" | "vllm" | "sglang" | "openai-compatible";
+
+export type InferenceRuntime = {
+	readonly backend: Backend;
+	readonly quantization: string | null;
+	readonly thinking_control: ThinkingControl;
+	readonly queue_timeout_ms: number;
+	readonly first_token_timeout_ms: number;
+	readonly context_window: number | null;
+	readonly server_slots: number | null;
+	readonly server_args_sha256: string | null;
+};
+export type ContextBudget = {
+	readonly source: "tokenizer" | "rejection";
+	readonly context_window: number;
+	readonly prompt_tokens: number;
+};
+
 export type PredictionSplit = "train" | "dev" | "test";
 
 export type BlindQuestion = {
@@ -84,7 +103,12 @@ export type TextProtocol = {
 		| "text-recover-v8"
 		| "text-recover-v9"
 		| "text-recover-v10"
-		| "text-recover-v11";
+		| "text-recover-v11"
+		| "text-recover-v12"
+		| "text-recover-v13"
+		| "text-recover-v14"
+		| "text-recover-v15";
+	readonly inference?: InferenceRuntime;
 	readonly collection_protocol?: "text-collect-v2";
 	readonly event_version?: "text-stream-v1";
 	readonly phase_b_enabled?: boolean;
@@ -139,13 +163,14 @@ export type CompletionRequestBody = {
 	readonly messages: readonly ChatMessage[];
 	readonly temperature: number;
 	readonly top_p: number;
-	readonly top_k: number;
-	readonly min_p: number;
+	readonly top_k?: number;
+	readonly min_p?: number;
 	readonly presence_penalty: number;
 	readonly max_tokens: number;
 	readonly stream: boolean;
 	readonly seed: number;
-	readonly chat_template_kwargs: { readonly enable_thinking: boolean };
+	readonly chat_template_kwargs?: { readonly enable_thinking?: boolean; readonly thinking?: boolean };
+	readonly reasoning_effort?: "none" | "high";
 	readonly tools?: readonly RequestToolSchema[];
 	readonly tool_choice?: "auto";
 	readonly response_format?: {
@@ -198,6 +223,7 @@ export type RequestIntentEvent = EventBase & {
 	readonly seed: number;
 	readonly enable_thinking: boolean;
 	readonly request_sha256: string;
+	readonly context_budget?: ContextBudget;
 	readonly request: CompletionRequestBody;
 };
 
@@ -222,6 +248,8 @@ export type RequestResultEvent = EventBase & {
 	readonly error?: string;
 	readonly partial?: boolean;
 	readonly stream_meta?: unknown;
+	readonly retry_after_ms?: number;
+	readonly thinking_observation?: "reasoning" | "no_visible_reasoning";
 };
 
 export type RecoveryDecisionEvent = EventBase & {
@@ -288,6 +316,15 @@ export type PredictionsConfig = {
 	readonly dataset_sha256: string;
 	readonly prompt_version: string;
 	readonly collection_protocol?: string | null;
+	readonly inference?: InferenceRuntime;
+	readonly concurrency?: number;
+	readonly backend_build?: string | null;
+	readonly model_sha256?: string | null;
+	readonly phase_b_mode?: PhaseBMode;
+	readonly timeout_ms?: number;
+	readonly idle_timeout_ms?: number;
+	readonly max_requests_per_question?: number;
+	readonly retry_backoff_ms?: number;
 	readonly decoding: Readonly<Record<string, unknown>>;
 	readonly thinking: string;
 	readonly scoring_version: string;

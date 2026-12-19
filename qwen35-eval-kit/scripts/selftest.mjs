@@ -6,6 +6,7 @@ import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { agreement, devSample, rankArms } from "./explore-concurrency.mjs";
 import { validateProps } from "./check-props.mjs";
 import { isSelectedPath, normalizeTextBytes } from "./package-env-kit.mjs";
 import { BLIND_FIELDS, splitDataset } from "./split-dataset.mjs";
@@ -134,7 +135,10 @@ async function main() {
 		const presets = JSON.parse(readFileSync(PRESETS_PATH, "utf8"));
 		check("presets.kind", presets.kind === "qwen35-family-presets-v1");
 		const expectedModels = ["qwen3.5-0.8b", "qwen3.5-2b", "qwen3.5-4b", "qwen3.5-9b", "qwen3.5-27b"];
-		check("presets.has_qwen35_family", expectedModels.every((key) => Object.hasOwn(presets.models, key)));
+		check(
+			"presets.has_qwen35_family",
+			expectedModels.every((key) => Object.hasOwn(presets.models, key)),
+		);
 		for (const [key, model] of Object.entries(presets.models)) {
 			for (const gpu of ["8", "16", "24", "48", "80"]) {
 				const profile = model.profiles?.[gpu];
@@ -151,7 +155,10 @@ async function main() {
 				check(`presets.${key}.${gpu}.feasibility`, ["recommended", "workable", "not_recommended"].includes(profile.feasibility));
 				check(`presets.${key}.${gpu}.vram_estimate`, Number.isFinite(profile.estimated_peak_vram_gib) && profile.estimated_peak_vram_gib > 0);
 			}
-			check(`presets.${key}.thinking_modes`, Array.isArray(model.allowed_thinking_modes) && model.allowed_thinking_modes.includes("off") && model.allowed_thinking_modes.includes("high"));
+			check(
+				`presets.${key}.thinking_modes`,
+				Array.isArray(model.allowed_thinking_modes) && model.allowed_thinking_modes.includes("off") && model.allowed_thinking_modes.includes("high"),
+			);
 			check(`presets.${key}.timeout`, Number.isSafeInteger(model.timeout_ms) && model.timeout_ms > 0);
 		}
 		const frozenB = presets.sampling_presets.frozen_b;
@@ -159,23 +166,21 @@ async function main() {
 			"presets.frozen_b",
 			frozenB.temperature === 1 && frozenB.top_p === 0.95 && frozenB.top_k === 20 && frozenB.min_p === 0 && frozenB.presence_penalty === 1.5,
 		);
-		const v1Ref = presets.frozen_reference?.v1_default;
-		const v2Ref = presets.frozen_reference?.v2_opt_in;
+		const v1Ref = presets.frozen_reference?.v1_legacy;
+		const v2Ref = presets.frozen_reference?.v2_default;
 		check(
 			"presets.frozen_reference_v1",
-			v1Ref?.run_protocol_version === "text-run-v2" &&
-				v1Ref?.prompt_version === "text-prompt-v3" &&
-				v1Ref?.recovery_version === "text-recover-v7",
+			v1Ref?.run_protocol_version === "text-run-v2" && v1Ref?.prompt_version === "text-prompt-v3" && v1Ref?.recovery_version === "text-recover-v7",
 		);
 		check(
 			"presets.frozen_reference_v2",
 			v2Ref?.collection_protocol === "text-collect-v2" &&
 				v2Ref?.run_protocol_version === "text-run-v3" &&
 				v2Ref?.prompt_version === "text-free-v3" &&
-				v2Ref?.recovery_version === "text-recover-v11" &&
+				v2Ref?.recovery_version === "text-recover-v15" &&
 				v2Ref?.event_version === "text-stream-v1" &&
-				v2Ref?.phase_b_default_mode === "shadow" &&
-				JSON.stringify(v2Ref?.phase_b_allowed_modes) === JSON.stringify(["shadow", "off"]),
+				v2Ref?.phase_b_default_mode === "active" &&
+				JSON.stringify(v2Ref?.phase_b_allowed_modes) === JSON.stringify(["active", "shadow", "off"]),
 		);
 		check("presets.threads_default", presets.defaults?.threads_default === 16);
 		const rec4090 = presets.deployment_recommendations?.rtx_4090_d_24gb;
@@ -217,20 +222,23 @@ async function main() {
 		const twoB24 = presets.models["qwen3.5-2b"].profiles["24"];
 		check(
 			"presets.2b_24_frozen_4090_shape",
-			twoB24.parallel === 16 &&
-				twoB24.ctx_total === 262144 &&
-				twoB24.threads === 16 &&
-				twoB24.batch_size === 512 &&
-				twoB24.ubatch_size === 128,
+			twoB24.parallel === 16 && twoB24.ctx_total === 262144 && twoB24.threads === 16 && twoB24.batch_size === 512 && twoB24.ubatch_size === 128,
 		);
 		const nonThinking = presets.non_thinking_models["qwen2.5-7b-instruct"];
 		check("presets.non_thinking.supported", nonThinking.supported === true && nonThinking.thinking_supported === false);
 		check("presets.non_thinking.off_only", nonThinking.allowed_thinking_modes.length === 1 && nonThinking.allowed_thinking_modes[0] === "off");
-		check("presets.non_thinking.budget", nonThinking.max_tokens_default === 4096 && nonThinking.ctx_per_slot_default === 8192 && nonThinking.min_ctx_per_slot === 8192);
+		check(
+			"presets.non_thinking.budget",
+			nonThinking.max_tokens_default === 4096 && nonThinking.ctx_per_slot_default === 8192 && nonThinking.min_ctx_per_slot === 8192,
+		);
 		const nonThinkingSampling = presets.sampling_presets.non_thinking;
 		check(
 			"presets.non_thinking.sampling",
-			nonThinkingSampling.temperature >= 0.2 && nonThinkingSampling.temperature <= 0.7 && nonThinkingSampling.top_p >= 0.8 && nonThinkingSampling.top_p <= 0.95 && nonThinkingSampling.presence_penalty === 0,
+			nonThinkingSampling.temperature >= 0.2 &&
+				nonThinkingSampling.temperature <= 0.7 &&
+				nonThinkingSampling.top_p >= 0.8 &&
+				nonThinkingSampling.top_p <= 0.95 &&
+				nonThinkingSampling.presence_penalty === 0,
 		);
 		const math7b = presets.non_thinking_models["qwen2.5-math-7b-instruct"];
 		check("presets.qwen2.5_math_unsupported", math7b.supported === false && /4,?096|4K/u.test(math7b.reason));
@@ -245,10 +253,53 @@ async function main() {
 			question_type: ["single_choice", "multiple_choice", "fill_blank"][index],
 			choices: index === 2 ? {} : { A: "甲", B: "乙", C: "丙" },
 			answers: index === 0 ? ["B"] : index === 1 ? ["A", "C"] : ["SYNTHETIC_FILL_SECRET_A", "SYNTHETIC_FILL_SECRET_B"],
-			answer_text:
-				index === 1 ? [`SYNTHETIC_ANSWER_TEXT_${index}_A`, `SYNTHETIC_ANSWER_TEXT_${index}_B`] : `SYNTHETIC_ANSWER_TEXT_${index}`,
+			answer_text: index === 1 ? [`SYNTHETIC_ANSWER_TEXT_${index}_A`, `SYNTHETIC_ANSWER_TEXT_${index}_B`] : `SYNTHETIC_ANSWER_TEXT_${index}`,
 			extra_note: "ignored extra field",
 		}));
+		const tinyBlind = splitDataset(sourceRows, "dev").blind;
+		check("sweep.preserves_id_order", JSON.stringify(devSample(tinyBlind, 1)) === JSON.stringify(tinyBlind));
+		const reference = new Map([
+			["a", ["B"]],
+			["b", ["A", "C"]],
+			["c", null],
+		]);
+		const target = new Map([
+			["c", ["D"]],
+			["a", ["C"]],
+			["b", null],
+		]);
+		const equal = agreement(reference, target);
+		check("sweep.agreement_counts", equal.common === 1 && equal.lost === 1 && equal.gained === 1 && equal.agreement === 0);
+		const baseline = {
+			thinking: "off",
+			concurrency: 1,
+			valid: 6,
+			seconds: 20,
+			anomaly_rate: 0,
+			failures: 0,
+			partials: 0,
+			truncated: 0,
+			latency_p95_ms: 3000,
+			peak_mib: 1000,
+			gpu: [{ peak_mib: 1000, capacity_mib: 8192 }],
+			vs_serial: { agreement: 1 },
+		};
+		const criteria = { min_agreement: 0.95, max_vram_mib: 6000, max_p95_ms: 6000 };
+		const faster = { ...baseline, concurrency: 2, seconds: 12 };
+		check("sweep.selects_reliable", rankArms([baseline, faster], criteria).selected.off === 2);
+		for (const [name, override] of Object.entries({
+			repeats: { vs_first_repeat: { agreement: 0.75 } },
+			missing_telemetry: { peak_mib: null },
+			unstable: { vs_serial: { agreement: 0.6 } },
+			memory: { peak_mib: 7000 },
+			latency: { latency_p95_ms: 9000 },
+			failure: { failures: 1 },
+			anomaly: { anomaly_rate: 0.1 },
+			shorter_budget: { clipped_requests: 1 },
+			thinking: { reasoning_responses: 1 },
+		})) {
+			check("sweep.excludes_" + name, rankArms([baseline, { ...faster, ...override }], criteria).selected.off === 1);
+		}
 		const tinySource = join(tmp, "tiny_source.json");
 		writeFileSync(tinySource, `${JSON.stringify(sourceRows, null, 2)}\n`, "utf8");
 		const blindOut = join(tmp, "out", "blind.json");
@@ -279,10 +330,7 @@ async function main() {
 			);
 			check("split.blind_no_answer_text", !blindBytes.toString("utf8").includes("SYNTHETIC_"));
 			check("split.gold_has_answers", goldRows[0].answers[0] === "B" && goldRows[1].answers.length === 2 && goldRows[2].answers.length === 2);
-			check(
-				"split.gold_answer_text_string",
-				goldRows[0].answer_text === "SYNTHETIC_ANSWER_TEXT_0" && goldRows[2].answer_text === "SYNTHETIC_ANSWER_TEXT_2",
-			);
+			check("split.gold_answer_text_string", goldRows[0].answer_text === "SYNTHETIC_ANSWER_TEXT_0" && goldRows[2].answer_text === "SYNTHETIC_ANSWER_TEXT_2");
 			check(
 				"split.gold_answer_text_array",
 				Array.isArray(goldRows[1].answer_text) &&
@@ -290,14 +338,27 @@ async function main() {
 					goldRows[1].answer_text[0] === "SYNTHETIC_ANSWER_TEXT_1_A" &&
 					goldRows[1].answer_text[1] === "SYNTHETIC_ANSWER_TEXT_1_B",
 			);
-			check("split.blind_omits_answer_text_array", blindRows.every((row) => !Object.hasOwn(row, "answer_text")));
 			check(
-				"split.gold_answer_text_null",
-				splitDataset([{ ...sourceRows[0], answer_text: null }], "dev").gold[0].answer_text === null,
+				"split.blind_omits_answer_text_array",
+				blindRows.every((row) => !Object.hasOwn(row, "answer_text")),
 			);
-			check("split.summary_distribution", summary.blind.distribution.single_choice === 1 && summary.blind.distribution.multiple_choice === 1 && summary.blind.distribution.fill_blank === 1);
+			check("split.gold_answer_text_null", splitDataset([{ ...sourceRows[0], answer_text: null }], "dev").gold[0].answer_text === null);
+			check(
+				"split.summary_distribution",
+				summary.blind.distribution.single_choice === 1 && summary.blind.distribution.multiple_choice === 1 && summary.blind.distribution.fill_blank === 1,
+			);
 		}
-		const badSplit = node([SPLIT_SCRIPT, "--source", tinySource, "--split", "test", "--blind-out", join(tmp, "bad_blind.json"), "--gold-out", join(tmp, "bad_gold.json")]);
+		const badSplit = node([
+			SPLIT_SCRIPT,
+			"--source",
+			tinySource,
+			"--split",
+			"test",
+			"--blind-out",
+			join(tmp, "bad_blind.json"),
+			"--gold-out",
+			join(tmp, "bad_gold.json"),
+		]);
 		check("split.test_shape_rejects_small", badSplit.status !== 0 && /10000/u.test(`${badSplit.stdout}${badSplit.stderr}`));
 		check("split.test_shape_no_answer_print", !`${badSplit.stdout}${badSplit.stderr}`.includes("SYNTHETIC_"));
 		const shape = splitDataset(source, "test");
@@ -471,6 +532,46 @@ async function main() {
 		const devBlindPath = join(tmp, "dev_blind.json");
 		writeFileSync(devBlindPath, `${JSON.stringify(devBlindRows, null, 2)}\n`, "utf8");
 		const runsDir = join(tmp, "runs");
+		const classBlind = join(tmp, "synthetic-class.json");
+		writeFileSync(classBlind, JSON.stringify(shape.blind));
+		const formalArgs = [
+			RUNNER_SCRIPT,
+			"run",
+			"--dry-run",
+			"--preset",
+			"qwen3.5-2b",
+			"--gpu",
+			"24",
+			"--thinking",
+			"high",
+			"--split",
+			"test",
+			"--blind",
+			classBlind,
+			"--model-file",
+			fakeModel,
+			"--llama-server",
+			fakeServer,
+			"--runs-dir",
+			runsDir,
+			"--run-id",
+			"test-plan",
+		];
+		const formal = node(formalArgs);
+		const planFormal = formal.status === 0 ? JSON.parse(formal.stdout) : null;
+		check(
+			"runner.formal_default_serial",
+			planFormal?.server.parallel === 1 &&
+				planFormal.server.concurrency === 1 &&
+				planFormal.protocol.phase_b_mode === "active" &&
+				planFormal.client_args.includes("--no-shuffle"),
+			formal.stderr,
+		);
+		const measured = node([...formalArgs, "--parallel", "4", "--concurrency", "2"]);
+		const measuredPlan = measured.status === 0 ? JSON.parse(measured.stdout) : null;
+		check("runner.formal_measured_concurrency", measuredPlan?.server.parallel === 4 && measuredPlan.server.concurrency === 2, measured.stderr);
+		const small = node([...formalArgs, "--ctx-per-slot", "2048", "--max-tokens", "1536"]);
+		check("runner.v2_small_context", small.status === 0 && JSON.parse(small.stdout).server.context_policy === "measure-near-limit", small.stderr);
 		const dryRun = node([
 			RUNNER_SCRIPT,
 			"run",
@@ -500,18 +601,30 @@ async function main() {
 			const plan = JSON.parse(dryRun.stdout);
 			const modelSha = sha256(fakeModelBytes);
 			check("runner.plan_dry_run_flag", plan.dry_run === true && plan.run_id === "selftest-dry-run-4b");
-			check("runner.plan_model_sha", plan.model.sha256 === modelSha && plan.model.bytes === fakeModelBytes.length && plan.model.version.endsWith(`:${modelSha}`));
-			check("runner.plan_blind_binding", plan.blind.count === 2 && plan.blind.sha256 === sha256(readFileSync(devBlindPath)));
-			check("runner.plan_profile_4b_24g", plan.server.parallel === 8 && plan.server.threads === 16 && plan.server.ctx_per_slot === 16384 && plan.server.ctx_total === 131072 && plan.server.max_tokens === 12288);
 			check(
-				"runner.plan_v1_protocol_defaults",
-				plan.collection_protocol === "text-collect-v1" &&
-					plan.protocol?.family === "v1" &&
-					plan.protocol?.run_protocol_version === "text-run-v2" &&
-					plan.protocol?.prompt_version === "text-prompt-v3" &&
-					plan.protocol?.recovery_version === "text-recover-v7" &&
-					plan.protocol?.phase_b_mode === null &&
-					plan.protocol?.idle_timeout_ms === null,
+				"runner.plan_model_sha",
+				plan.model.sha256 === modelSha && plan.model.bytes === fakeModelBytes.length && plan.model.version.endsWith(`:${modelSha}`),
+			);
+			check("runner.plan_blind_binding", plan.blind.count === 2 && plan.blind.sha256 === sha256(readFileSync(devBlindPath)));
+			check(
+				"runner.plan_profile_4b_24g",
+				plan.server.parallel === 8 &&
+					plan.server.threads === 16 &&
+					plan.server.ctx_per_slot === 16384 &&
+					plan.server.ctx_total === 131072 &&
+					plan.server.max_tokens === 12288,
+			);
+			check(
+				"runner.plan_v2_protocol_defaults",
+				plan.collection_protocol === "text-collect-v2" &&
+					plan.protocol?.family === "v2" &&
+					plan.protocol?.run_protocol_version === "text-run-v3" &&
+					plan.protocol?.prompt_version === "text-free-v3" &&
+					plan.protocol?.recovery_version === "text-recover-v15" &&
+					plan.protocol?.phase_b_mode === "active" &&
+					plan.protocol?.idle_timeout_ms === 15000 &&
+					plan.protocol?.queue_timeout_ms === 120000 &&
+					plan.protocol?.first_token_timeout_ms === 120000,
 			);
 			check("runner.plan_sampling_frozen_b", plan.sampling.id === "frozen_b" && plan.sampling.temperature === 1 && plan.sampling.presence_penalty === 1.5);
 			const serverArgs = plan.server_args;
@@ -544,9 +657,10 @@ async function main() {
 					clientArgs[clientArgs.indexOf("--concurrency") + 1] === "8" &&
 					!clientArgs.includes("--gold") &&
 					clientArgs.includes("--collection-protocol") &&
-					clientArgs[clientArgs.indexOf("--collection-protocol") + 1] === "text-collect-v1" &&
-					!clientArgs.includes("--phase-b-mode") &&
-					!clientArgs.includes("--idle-timeout-ms"),
+					clientArgs[clientArgs.indexOf("--collection-protocol") + 1] === "text-collect-v2" &&
+					clientArgs[clientArgs.indexOf("--phase-b-mode") + 1] === "active" &&
+					clientArgs[clientArgs.indexOf("--thinking-control") + 1] === "enable_thinking" &&
+					clientArgs.includes("--idle-timeout-ms"),
 			);
 		}
 		const dryRun2b = node([
@@ -616,7 +730,7 @@ async function main() {
 					plan.protocol?.family === "v2" &&
 					plan.protocol?.run_protocol_version === "text-run-v3" &&
 					plan.protocol?.prompt_version === "text-free-v3" &&
-					plan.protocol?.recovery_version === "text-recover-v11" &&
+					plan.protocol?.recovery_version === "text-recover-v15" &&
 					plan.protocol?.event_version === "text-stream-v1" &&
 					plan.protocol?.phase_b_mode === "shadow" &&
 					plan.protocol?.idle_timeout_ms === 15000,
@@ -649,38 +763,27 @@ async function main() {
 		check("runner.v2_phase_b_off_exit", v2OffDry.status === 0, v2OffDry.stderr);
 		if (v2OffDry.status === 0) {
 			const plan = JSON.parse(v2OffDry.stdout);
-			check(
-				"runner.v2_phase_b_off",
-				plan.protocol?.phase_b_mode === "off" &&
-					plan.client_args[plan.client_args.indexOf("--phase-b-mode") + 1] === "off",
-			);
+			check("runner.v2_phase_b_off", plan.protocol?.phase_b_mode === "off" && plan.client_args[plan.client_args.indexOf("--phase-b-mode") + 1] === "off");
 		}
+		const v2ActiveDry = node([...v2Args, "--phase-b-mode", "active", "--concurrency", "2", "--thinking-control", "reasoning_effort"]);
+		check(
+			"runner.explicit_active_and_client_concurrency",
+			v2ActiveDry.status === 0 && JSON.parse(v2ActiveDry.stdout).protocol.phase_b_mode === "active" && JSON.parse(v2ActiveDry.stdout).server.concurrency === 2,
+			v2ActiveDry.stderr,
+		);
 		const negativeDryRuns = [
-			[
-				"v1_rejects_phase_b",
-				["--phase-b-mode", "shadow"],
-				/require --collection-protocol text-collect-v2/u,
-			],
-			[
-				"v1_rejects_idle_timeout",
-				["--idle-timeout-ms", "15000"],
-				/require --collection-protocol text-collect-v2/u,
-			],
-			[
-				"v2_rejects_active_phase_b",
-				["--collection-protocol", "text-collect-v2", "--phase-b-mode", "active"],
-				/must be shadow or off/u,
-			],
+			["v2_no_fictitious_high", ["--thinking", "high", "--thinking-control", "none"], /supported control/u],
+			["v2_excess_concurrency", ["--parallel", "1", "--concurrency", "2"], /concurrency/u],
+			["v2_queue_timeout", ["--timeout-ms", "1000", "--queue-timeout-ms", "1500"], /queue-timeout-ms/u],
+			["v1_rejects_phase_b", ["--collection-protocol", "text-collect-v1", "--phase-b-mode", "shadow"], /require --collection-protocol text-collect-v2/u],
+			["v1_rejects_idle_timeout", ["--collection-protocol", "text-collect-v1", "--idle-timeout-ms", "15000"], /require --collection-protocol text-collect-v2/u],
+			["v2_rejects_unknown_phase_b", ["--collection-protocol", "text-collect-v2", "--phase-b-mode", "guess"], /must be active, shadow or off/u],
 			[
 				"v2_rejects_idle_over_timeout",
 				["--collection-protocol", "text-collect-v2", "--timeout-ms", "1000", "--idle-timeout-ms", "2000"],
 				/cannot exceed --timeout-ms/u,
 			],
-			[
-				"rejects_unknown_collection_protocol",
-				["--collection-protocol", "text-collect-v3"],
-				/must be text-collect-v1 or text-collect-v2/u,
-			],
+			["rejects_unknown_collection_protocol", ["--collection-protocol", "text-collect-v3"], /must be text-collect-v1 or text-collect-v2/u],
 		];
 		for (const [name, extraArgs, expected] of negativeDryRuns) {
 			const result = node([
@@ -742,8 +845,7 @@ async function main() {
 		);
 		check(
 			"runner.missing_plan_resume_not_rebuilt",
-			!existsSync(join(runsDir, missingPlanId, "orchestrator", "plan.json")) &&
-				!existsSync(join(runsDir, missingPlanId, "server")),
+			!existsSync(join(runsDir, missingPlanId, "orchestrator", "plan.json")) && !existsSync(join(runsDir, missingPlanId, "server")),
 		);
 		const missingPlanRunExistingClient = node([
 			RUNNER_SCRIPT,
@@ -787,6 +889,8 @@ async function main() {
 			const crossResume = node([
 				RUNNER_SCRIPT,
 				"run",
+				"--collection-protocol",
+				"text-collect-v1",
 				"--preset",
 				"qwen3.5-2b",
 				"--gpu",
@@ -902,7 +1006,7 @@ async function main() {
 			"--run-id",
 			"selftest-dry-run-bad-ctx",
 		]);
-		check("runner.ctx_rule_rejected", badCtx.status !== 0 && /smaller than/u.test(badCtx.stderr));
+		check("runner.v2_adaptive_context", badCtx.status === 0 && JSON.parse(badCtx.stdout).server.ctx_per_slot === 8192, badCtx.stderr);
 		const preflightDry = node([
 			RUNNER_SCRIPT,
 			"preflight",
@@ -931,8 +1035,8 @@ async function main() {
 					plan.preflight.synthetic_only === true &&
 					plan.preflight.official_questions_used === false &&
 					plan.preflight.gold_read === false &&
-					plan.preflight.count === 2 &&
-					plan.preflight.prompts.length === 2 &&
+					plan.preflight.count === 3 &&
+					plan.preflight.prompts.length === 3 &&
 					plan.blind === null,
 			);
 		}
@@ -958,16 +1062,13 @@ async function main() {
 			"    return;",
 			"  }",
 			"  if (req.method === 'POST' && req.url === '/v1/chat/completions') {",
-			"    req.on('data', () => {});",
+			"    let reqData=''; req.setEncoding('utf8');req.on('data', part => reqData+=part);",
 			"    req.on('end', () => {",
-			"      const message = mode === 'empty' ? { role: 'assistant', content: '' } : { role: 'assistant', content: '4' };",
-			"      const completion = {",
-			"        id: 'mock-completion', object: 'chat.completion',",
-			"        choices: [{ index: 0, message, finish_reason: 'stop' }],",
-			"        usage: { prompt_tokens: 10, completion_tokens: mode === 'empty' ? 0 : 1, total_tokens: 11 },",
-			"      };",
-			"      res.writeHead(200, { 'content-type': 'application/json' });",
-			"      res.end(JSON.stringify(completion));",
+			"      const input=JSON.parse(reqData);",
+			"      if(input.stream!==true||input.tools||input.chat_template_kwargs?.enable_thinking!==false){res.writeHead(400);res.end();return;}",
+			"      const content=mode==='empty'?'':input.response_format?.type==='json_schema'?JSON.stringify({status:'answered',answers:['30','42']}):'答案：A。';",
+			"      res.writeHead(200,{'content-type':'text/event-stream'});",
+			"      res.end('data: '+JSON.stringify({choices:[{index:0,delta:{content},finish_reason:'stop'}]})+'\\n\\ndata: [DONE]\\n\\n');",
 			"    });",
 			"    return;",
 			"  }",
@@ -1013,15 +1114,12 @@ async function main() {
 					"runner.preflight_mock_ok_fields",
 					report.ok === true &&
 						report.synthetic_only === true &&
-						report.official_questions_used === false &&
-						report.gold_read === false &&
-						report.requests === 2 &&
-						report.successes === 2 &&
-						report.failures === 0 &&
-						report.content_nonempty_responses === 2 &&
-						report.external_server === true &&
+						report.protocol === "text-collect-v2" &&
+						report.phase_b.transcription === "accepted" &&
+						report.attempts.length === 2 &&
+						report.attempts.every((a) => a.stream.done_seen && !a.stream.usage_present) &&
 						report.server_stopped === false &&
-						report.server.backend_build === "mock-build-1",
+						report.backend_build === "mock-build-1",
 				);
 			}
 		} finally {
@@ -1058,10 +1156,7 @@ async function main() {
 			check("runner.preflight_mock_empty_report", existsSync(reportPath));
 			if (existsSync(reportPath)) {
 				const report = JSON.parse(readFileSync(reportPath, "utf8"));
-				check(
-					"runner.preflight_mock_empty_fields",
-					report.ok === false && report.failures === 2 && report.successes === 0 && report.content_nonempty_responses === 0,
-				);
+				check("runner.preflight_mock_empty_fields", report.ok === false && /usable text stream/u.test(report.error));
 			}
 		} finally {
 			await stopMockServer(mockEmpty.child);
@@ -1149,9 +1244,7 @@ async function main() {
 			const missingPlan = node(sealedBaseArgs);
 			check(
 				"runner.sealed_missing_plan_rejected",
-				missingPlan.status !== 0 &&
-					/saved plan is missing/u.test(missingPlan.stderr) &&
-					!`${missingPlan.stdout}${missingPlan.stderr}`.includes('"ok": true'),
+				missingPlan.status !== 0 && /saved plan is missing/u.test(missingPlan.stderr) && !`${missingPlan.stdout}${missingPlan.stderr}`.includes('"ok": true'),
 				missingPlan.stderr,
 			);
 		}
@@ -1163,10 +1256,17 @@ async function main() {
 			"pi-1.6.0/package-lock.json",
 			"pi-1.6.0/packages/edubench/test/text-phase3b.test.ts",
 			"qwen35-eval-kit/scripts/selftest.mjs",
+			"qwen35-eval-kit/scripts/explore-concurrency.mjs",
+			"qwen35-eval-kit/scripts/verify-pipeline.mjs",
+			"qwen35-eval-kit/scripts/prepare-deployment.mjs",
+			"qwen35-eval-kit/scripts/export-review.mjs",
 			"qwen35-eval-kit/configs/qwen35_family_presets.json",
 			"qwen35-eval-kit/AGENT_DELIVERY_README.md",
 		];
-		check("package.allows_whitelist", allowedPaths.every((relPath) => isSelectedPath(relPath)));
+		check(
+			"package.allows_whitelist",
+			allowedPaths.every((relPath) => isSelectedPath(relPath)),
+		);
 		check("package.rejects_legacy_doc", !isSelectedPath("pi-1.6.0/packages/edubench/docs/text-blind-evaluation.md"));
 		const forbiddenPaths = [
 			"EduBench_Math.zip",
@@ -1180,6 +1280,9 @@ async function main() {
 			"pi-1.6.0/node_modules/proper-lockfile/package.json",
 			"pi-1.6.0/packages/edubench/src/text-eval/cli.ts.log",
 			"qwen35-eval-kit/scripts/foo.log",
+			"qwen35-eval-kit/ssh.txt",
+			"qwen35-eval-kit/scripts/.env",
+			"qwen35-eval-kit/configs/user-local.json",
 			"qwen35-eval-kit/dist/out.tar.gz",
 			"qwen35-eval-kit/.DS_Store",
 			"evidence/anything.json",

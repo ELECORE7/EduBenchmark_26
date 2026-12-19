@@ -8,7 +8,10 @@ import { loadBlindDataset } from "./blind.ts";
 import { comparePredictionFiles, formatComparisonMarkdown } from "./compare.ts";
 import { sanitizeServerProps, serverPropsIdentitySha256 } from "./config.ts";
 import { DEFAULT_SCORING_CONFIG, resolveScoringConfig } from "./fill-blank.ts";
+import { inferenceRuntime, parseBackend, parseThinkingControl, validateInference } from "./inference.ts";
+import { modelIdentity } from "./model-identity.ts";
 import { isPlainObject } from "./normalization.ts";
+import { preflight } from "./preflight.ts";
 import { runTextBatch, TextRunFatalError } from "./run.ts";
 import { formatSummaryDisplay, scoreTextRun } from "./score.ts";
 import {
@@ -20,12 +23,11 @@ import {
 	loadRunFiles,
 	RunStore,
 	sealTextRun,
-	sha256File,
 	verifySealWithStore,
 	withTextRunLock,
 	writeRunTiming,
 } from "./storage.ts";
-import type { DecodingConfig, PredictionSplit, ThinkingMode } from "./types.ts";
+import type { DecodingConfig, InferenceRuntime, PredictionSplit, ThinkingMode } from "./types.ts";
 
 const stringOption = { type: "string" } as const;
 const booleanOption = { type: "boolean" } as const;
@@ -110,7 +112,7 @@ async function resolveModelFingerprint(values: Record<string, string | boolean |
 	if (!expected?.trim()) throw new Error("Missing --expected-model-sha256");
 	if (!SHA256_HEX.test(expected)) throw new Error("--expected-model-sha256 must be a sha256 hex digest");
 	const modelFilePath = resolve(modelFile);
-	const actual = await sha256File(modelFilePath);
+	const { sha256: actual } = await modelIdentity(modelFilePath);
 	if (actual !== expected) throw new Error("Model file SHA-256 does not match --expected-model-sha256");
 	return { provided: true, sha256: actual, modelFilePath, modelFileBasename: basename(modelFilePath) };
 }
@@ -140,13 +142,60 @@ async function resolveServerPropsFingerprint(values: Record<string, string | boo
 	return { provided: true, raw, sanitized, serverPropsSha256, chatTemplateSha256 };
 }
 
-const MIN_PROMPT_RESERVE_TOKENS = 4096;
+const RUNTIME_FLAGS = [
+	"backend",
+	"thinking-control",
+	"quantization",
+	"queue-timeout-ms",
+	"first-token-timeout-ms",
+	"context-window",
+	"server-args-sha256",
+] as const;
+
+function resolveRuntime(
+	values: Record<string, string | boolean | undefined>,
+	props: Record<string, unknown> | undefined,
+	timeoutMs: number,
+	thinking: ThinkingMode,
+	concurrency: number,
+): InferenceRuntime {
+	const generation = props?.default_generation_settings;
+	const context = isPlainObject(generation) && typeof generation.n_ctx === "number" ? generation.n_ctx : null;
+	const window =
+		values["context-window"] === undefined
+			? context
+			: parseIntegerOption(String(values["context-window"]), "context-window", 1);
+	if (context && window !== context) throw new Error("--context-window does not match the deployment");
+	const quantization = values.quantization ?? props?.model_ftype;
+	const result = inferenceRuntime(timeoutMs, {
+		backend: parseBackend(String(values.backend ?? "llama.cpp")),
+		thinking_control: parseThinkingControl(
+			String(values["thinking-control"] ?? (values.backend === "openai-compatible" ? "none" : "enable_thinking")),
+		),
+		quantization: typeof quantization === "string" ? quantization : null,
+		context_window: window,
+		server_slots: typeof props?.total_slots === "number" ? props.total_slots : null,
+		server_args_sha256: values["server-args-sha256"] ? String(values["server-args-sha256"]) : null,
+		queue_timeout_ms:
+			values["queue-timeout-ms"] === undefined
+				? undefined
+				: parseIntegerOption(String(values["queue-timeout-ms"]), "queue-timeout-ms", 1, timeoutMs),
+		first_token_timeout_ms:
+			values["first-token-timeout-ms"] === undefined
+				? undefined
+				: parseIntegerOption(String(values["first-token-timeout-ms"]), "first-token-timeout-ms", 1, timeoutMs),
+	});
+	validateInference(result, thinking, timeoutMs, concurrency);
+	return result;
+}
 
 function validateFormalServerProps(
 	sanitized: Record<string, unknown>,
 	input: {
 		readonly backendBuild: string | null;
 		readonly concurrency: number;
+		readonly modelId: string;
+		readonly legacy: boolean;
 		readonly maxTokens: number;
 		readonly modelFileBasename: string | null;
 	},
@@ -177,6 +226,8 @@ function validateFormalServerProps(
 	if (typeof sanitized.chat_template_sha256 !== "string" || !SHA256_HEX.test(sanitized.chat_template_sha256)) {
 		throw new Error("Formal test server-props must include chat_template to bind chat_template_sha256");
 	}
+	if (!input.legacy && modelAlias !== input.modelId)
+		throw new Error("Formal test server-props model_alias does not match --model");
 	const modalities = sanitized.modalities;
 	if (!isPlainObject(modalities) || modalities.vision !== false) {
 		throw new Error("Formal test server-props must declare modalities.vision === false");
@@ -187,11 +238,8 @@ function validateFormalServerProps(
 	}
 	const generation = sanitized.default_generation_settings;
 	const nCtx = isPlainObject(generation) ? generation.n_ctx : undefined;
-	if (typeof nCtx !== "number" || !Number.isSafeInteger(nCtx) || nCtx < input.maxTokens + MIN_PROMPT_RESERVE_TOKENS) {
-		throw new Error(
-			`Formal test server-props default_generation_settings.n_ctx must be >= --max-tokens + ${MIN_PROMPT_RESERVE_TOKENS}`,
-		);
-	}
+	if (typeof nCtx !== "number" || !Number.isSafeInteger(nCtx) || nCtx < (input.legacy ? input.maxTokens + 4096 : 2))
+		throw new Error("Formal test server-props n_ctx is too small for this protocol");
 }
 
 async function runBatchWithTiming(
@@ -203,6 +251,24 @@ async function runBatchWithTiming(
 		readonly concurrency: number;
 	},
 ) {
+	const protocol = store.protocol;
+	if (protocol.split === "test" && protocol.inference && store.terminals.size < store.blind.questions.length) {
+		const report = await preflight({
+			model_id: protocol.model_id,
+			thinking: protocol.thinking,
+			inference: protocol.inference,
+			decoding: protocol.decoding,
+			baseUrl: input.baseUrl,
+			apiKey: input.apiKey,
+			phaseBMode: protocol.phase_b_mode ?? "off",
+			idleTimeoutMs: protocol.idle_timeout_ms ?? 15000,
+			timeoutMs: protocol.timeout_ms,
+		});
+		await writeFile(join(store.runDir, `preflight-${Date.now()}.json`), `${JSON.stringify(report, null, 2)}\n`, {
+			flag: "wx",
+			mode: 0o600,
+		});
+	}
 	const startedMonoMs = performance.now();
 	const startedAt = new Date().toISOString();
 	let firstRequestStartedMonoMs: number | null = null;
@@ -301,6 +367,14 @@ async function textRun(args: string[]): Promise<number> {
 			"presence-penalty": stringOption,
 			"timeout-ms": stringOption,
 			"idle-timeout-ms": stringOption,
+			"queue-timeout-ms": stringOption,
+			"first-token-timeout-ms": stringOption,
+			"thinking-control": stringOption,
+			"context-window": stringOption,
+			"server-args-sha256": stringOption,
+			backend: stringOption,
+			quantization: stringOption,
+			"preflight-only": booleanOption,
 			"collection-protocol": stringOption,
 			"disable-phase-b": booleanOption,
 			"phase-b-mode": stringOption,
@@ -327,7 +401,18 @@ async function textRun(args: string[]): Promise<number> {
 	const concurrencyRaw = values.concurrency as string | undefined;
 
 	if (values.resume !== undefined) {
+		if (values["preflight-only"]) throw new Error("Preflight is independent of resume");
 		const saved = await loadRunFiles(values.resume);
+		if (values["run-id"] !== undefined && values["run-id"] !== saved.protocol.run_id)
+			throw new Error("--run-id does not match the saved run protocol");
+		for (const key of RUNTIME_FLAGS) {
+			const name = key.replaceAll("-", "_") as keyof InferenceRuntime;
+			if (
+				values[key] !== undefined &&
+				(!saved.protocol.inference || String(values[key]) !== String(saved.protocol.inference[name]))
+			)
+				throw new Error(`--${key} does not match the saved run protocol`);
+		}
 		if (values.split !== undefined && parseSplit(values.split) !== saved.protocol.split) {
 			throw new Error("--split does not match the saved run protocol");
 		}
@@ -375,7 +460,8 @@ async function textRun(args: string[]): Promise<number> {
 		if (timeoutMs !== saved.protocol.timeout_ms)
 			throw new Error("--timeout-ms does not match the saved run protocol");
 		const savedV2 = saved.protocol.run_protocol_version === "text-run-v3";
-		const requestedCollectionProtocol = (values["collection-protocol"] as string | undefined) ?? "text-collect-v1";
+		const requestedCollectionProtocol =
+			(values["collection-protocol"] as string | undefined) ?? (savedV2 ? "text-collect-v2" : "text-collect-v1");
 		if (requestedCollectionProtocol !== "text-collect-v2" && requestedCollectionProtocol !== "text-collect-v1") {
 			throw new Error("--collection-protocol must be text-collect-v2 (or text-collect-v1 for legacy runs)");
 		}
@@ -497,6 +583,8 @@ async function textRun(args: string[]): Promise<number> {
 				throw new Error("Formal test resume requires server props and backend build bindings");
 			}
 			validateFormalServerProps(propsFp.sanitized, {
+				legacy: !savedV2,
+				modelId: saved.protocol.model_id,
 				backendBuild: saved.protocol.backend_build,
 				concurrency: saved.protocol.concurrency,
 				maxTokens: saved.protocol.decoding.max_tokens,
@@ -527,13 +615,20 @@ async function textRun(args: string[]): Promise<number> {
 		});
 	}
 
-	const blindPath = resolve(required(values.blind as string | undefined, "blind"));
-	const split = parseSplit(required(values.split as string | undefined, "split"));
+	const probeOnly = values["preflight-only"] === true;
+	if (probeOnly && (values.blind !== undefined || values.split !== undefined))
+		throw new Error("Synthetic preflight does not accept a dataset");
+	const split = probeOnly ? "dev" : parseSplit(required(values.split as string | undefined, "split"));
 	const modelId = required(values.model as string | undefined, "model");
 	const modelVersion = required(values["model-version"] as string | undefined, "model-version");
 	const baseUrl = sanitizeBaseUrl(required(values["base-url"] as string | undefined, "base-url"));
 	const thinking = parseThinking(required(values.thinking as string | undefined, "thinking"));
-	const decoding = buildDecoding(values);
+	const portable = values.backend === "openai-compatible";
+	const decoding = buildDecoding(
+		portable ? { ...values, "top-k": values["top-k"] ?? "0", "min-p": values["min-p"] ?? "0" } : values,
+	);
+	if (portable && (decoding.top_k !== 0 || decoding.min_p !== 0))
+		throw new Error("openai-compatible omits top_k and min_p. Specify --top-k 0 --min-p 0.");
 	const timeoutMs =
 		values["timeout-ms"] !== undefined
 			? parseIntegerOption(values["timeout-ms"] as string, "timeout-ms", 1)
@@ -552,7 +647,9 @@ async function textRun(args: string[]): Promise<number> {
 	) {
 		throw new Error("--collection-protocol must be text-collect-v2 (or text-collect-v1 for legacy runs)");
 	}
-	const useV2 = collectionProtocolRaw === "text-collect-v2";
+	const useV2 = collectionProtocolRaw !== "text-collect-v1";
+	if (!useV2 && (probeOnly || RUNTIME_FLAGS.some((k) => values[k] !== undefined)))
+		throw new Error("Inference controls require text-collect-v2");
 	if (
 		!useV2 &&
 		(values["disable-phase-b"] === true ||
@@ -576,18 +673,35 @@ async function textRun(args: string[]): Promise<number> {
 	const phaseBMode = useV2
 		? values["disable-phase-b"] === true
 			? "off"
-			: ((requestedPhaseBMode as "off" | "shadow" | "active" | undefined) ?? "shadow")
+			: ((requestedPhaseBMode as "off" | "shadow" | "active" | undefined) ?? "active")
 		: undefined;
 	const idleTimeoutMs = useV2
 		? values["idle-timeout-ms"] !== undefined
 			? parseIntegerOption(values["idle-timeout-ms"] as string, "idle-timeout-ms", 1)
-			: 15_000
+			: Math.min(15_000, timeoutMs)
 		: undefined;
 	if (useV2 && idleTimeoutMs !== undefined && idleTimeoutMs > timeoutMs) {
 		throw new Error("--idle-timeout-ms cannot exceed --timeout-ms");
 	}
 	const phaseBEnabled = useV2 && phaseBMode !== "off";
-	const blind = await loadBlindDataset(blindPath, { split });
+	if (probeOnly) {
+		const props = await resolveServerPropsFingerprint(values);
+		const inference = resolveRuntime(values, props.sanitized, timeoutMs, thinking, concurrency);
+		const report = await preflight({
+			model_id: modelId,
+			thinking,
+			inference,
+			decoding,
+			baseUrl,
+			apiKey,
+			phaseBMode: phaseBMode ?? "off",
+			idleTimeoutMs: idleTimeoutMs ?? 15000,
+			timeoutMs,
+		});
+		console.log(JSON.stringify(report, null, 2));
+		return 0;
+	}
+	const blind = await loadBlindDataset(resolve(required(values.blind, "blind")), { split });
 	const expectedSha = values["expected-dataset-sha256"] as string | undefined;
 	if (expectedSha !== undefined) {
 		if (!SHA256_HEX.test(expectedSha)) throw new Error("--expected-dataset-sha256 must be a sha256 hex digest");
@@ -600,6 +714,7 @@ async function textRun(args: string[]): Promise<number> {
 	const currentCommit = codeCommit();
 	const modelFp = await resolveModelFingerprint(values);
 	const propsFp = await resolveServerPropsFingerprint(values);
+	const inference = useV2 ? resolveRuntime(values, propsFp.sanitized, timeoutMs, thinking, concurrency) : undefined;
 	if (split === "test") {
 		if (!currentCommit) throw new Error("Formal test text-run requires a git code commit");
 		if (!isGitWorktreeClean()) throw new Error("Formal test text-run requires a clean git worktree");
@@ -613,7 +728,10 @@ async function textRun(args: string[]): Promise<number> {
 		if (propsFp.chatTemplateSha256 === null) {
 			throw new Error("Formal test server-props must include chat_template");
 		}
+		if (useV2 && !inference?.quantization) throw new Error("Formal test requires --quantization or model_ftype");
 		validateFormalServerProps(propsFp.sanitized, {
+			legacy: !useV2,
+			modelId,
 			backendBuild,
 			concurrency,
 			maxTokens: decoding.max_tokens,
@@ -651,6 +769,7 @@ async function textRun(args: string[]): Promise<number> {
 					phaseBEnabled,
 					phaseBMode,
 					phaseBMaxTokens: 64,
+					inference,
 					idleTimeoutMs: idleTimeoutMs ?? 15_000,
 				}
 			: values["no-reinference"] === true
@@ -665,7 +784,7 @@ async function textRun(args: string[]): Promise<number> {
 		const store = await RunStore.open(runDir, { repairTail: true });
 		console.log(`Run ${protocol.run_id} directory ${runDir}`);
 		console.log(
-			`Planned ${store.blind.questions.length}, pending ${store.blind.questions.filter((q) => !store.terminals.has(q.id)).length}, thinking ${protocol.thinking}, enable_thinking ${protocol.thinking === "high"}`,
+			`Planned ${store.blind.questions.length}, pending ${store.blind.questions.filter((q) => !store.terminals.has(q.id)).length}, thinking ${protocol.thinking}, control ${protocol.inference?.thinking_control ?? "enable_thinking"}, protocol ${protocol.collection_protocol ?? "text-collect-v1"}`,
 		);
 		const summary = await runBatchWithTiming(store, {
 			invocation: "new",

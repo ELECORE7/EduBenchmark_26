@@ -1,6 +1,14 @@
 # EduBenchmark_26
 
-> **Qwen3.5 全家族（0.8B / 2B / 4B / 9B / 27B）评测环境交付入口（给其他组员 / AI Agent）**：请先阅读 [`qwen35-eval-kit/AGENT_DELIVERY_README.md`](qwen35-eval-kit/AGENT_DELIVERY_README.md)，其中包含多尺寸预设、非思考模型兼容说明（如 Qwen2.5-7B-Instruct）、盲题/金标拆分、`/props` 校验、preflight、正式 Off/High 评测、断点续跑、封卷与离线评分完整命令。脚本与配置位于 [`qwen35-eval-kit/`](qwen35-eval-kit/)，对应开发与交付分支为 `feat/text-eval-v2`。kit 默认保持 v1 协议（`text-run-v2` / `text-prompt-v3` / `text-recover-v7`）；显式传 `--collection-protocol text-collect-v2` 可启用 v2 流式协议（`text-run-v3` / `text-free-v3` / `text-recover-v11` / `text-stream-v1`，Phase B 默认 `shadow`，本 kit 不开放 `active`；历史 E2/E3 实机锁定 `text-recover-v10`，其只读兼容函数保留用于复现）。RTX 4090 D 24GB 的 Qwen3.5-2B `--parallel 16 --ctx-size 262144 --threads 16`（512/128、q8_0/q8_0、FA on）是 **E3 实测的默认冻结形状**（100 题盲 Dev、每臂单次，会话 `e3-20261219T075728Z`），不是已证最优档：默认 CPU 采样链下 `np=16` 相对 `np=1` 有效 QPS 仅 Off 1.22× / High 1.66×，单题 p95 延迟 478.9 s / 549.5 s，GPU 平均利用率 25.4% / 19.6%（High 保持 95.31% 原样一致率与 88.31% 准确率，Off 原样一致率 84.34%、准确率 82.95%）。默认 CPU 采样链下禁止 `np=64`（实测 6.40 tok/s，必撞 30 分钟超时）；`--backend-sampling` 为显式可选实验项（E3：Off 4.33× / High 6.17× 有效 QPS、GPU 平均利用率 74.9% / 77.7%，但 Off 原样一致率 79.27%、共同准确率 -3.66pp），不设为正式默认，预设 `e3_measured` 已回填。preflight 为内置合成提示的非流式 + 工具探针，不是 v2 SSE 端到端验证。
+## 期末文字题库评测
+
+[组员运行指南](qwen35-eval-kit/AGENT_DELIVERY_README.md) · [变更与验证记录](qwen35-eval-kit/CHANGE_REPORT.md)
+
+统一入口为 `node qwen35-eval-kit/scripts/run-qwen35-eval.mjs`。它支持托管 llama.cpp 和外部兼容服务，固定 no-shuffle，默认使用 `text-collect-v2`、`text-recover-v15` 和经原文核验的 Active 转录。先在盲 Dev 上选择并发，再为每个支持的模式使用独立 run ID。评分在封卷后离线进行。
+
+完整仓库包含历史题库和评分键。盲评机使用白名单独立包，权重、运行产物和离线评分键放在包外。
+
+## 历史数学评测
 
 高考数学选择题评测环境的完整快照：题库、定制版 Pi 执行框架、以及在 Colab L4 上跑完的三组评测的配置与记录。
 

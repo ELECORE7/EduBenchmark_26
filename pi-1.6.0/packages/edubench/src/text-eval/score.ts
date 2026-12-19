@@ -229,6 +229,19 @@ function buildConfig(
 			seed_mode: protocol.decoding.seed_mode,
 		},
 		thinking: protocol.thinking,
+		...(protocol.inference
+			? {
+					inference: protocol.inference,
+					concurrency: protocol.concurrency,
+					phase_b_mode: protocol.phase_b_mode,
+					backend_build: protocol.backend_build,
+					model_sha256: protocol.model_sha256,
+					timeout_ms: protocol.timeout_ms,
+					idle_timeout_ms: protocol.idle_timeout_ms,
+					max_requests_per_question: protocol.max_requests_per_question,
+					retry_backoff_ms: protocol.retry_backoff_ms,
+				}
+			: {}),
 		scoring_version: scoring.config.version,
 		protocol_version: protocol.protocol_version,
 		protocol_hash: protocol.protocol_hash,
@@ -839,6 +852,26 @@ export async function scoreTextRun(input: {
 			chat_template_sha256: store.protocol.chat_template_sha256,
 			server_props_sha256: store.protocol.server_props_sha256,
 			backend_build: store.protocol.backend_build,
+			...(store.protocol.inference
+				? {
+						inference: store.protocol.inference,
+						concurrency: store.protocol.concurrency,
+						phase_b_mode: store.protocol.phase_b_mode,
+						requested_thinking: store.protocol.thinking,
+						a_responses_with_reasoning: store.events.filter(
+							(e) =>
+								e.type === "request_result" &&
+								e.base_phase === "a_solve" &&
+								e.thinking_observation === "reasoning",
+						).length,
+						a_responses_without_visible_reasoning: store.events.filter(
+							(e) =>
+								e.type === "request_result" &&
+								e.base_phase === "a_solve" &&
+								e.thinking_observation === "no_visible_reasoning",
+						).length,
+					}
+				: {}),
 			seal_sha256: sealSha256,
 			scored_at: new Date().toISOString(),
 		};

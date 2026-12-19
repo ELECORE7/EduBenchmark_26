@@ -265,6 +265,8 @@ describe("Phase 2F presence_penalty, protocol v2 and type-specific prompts", () 
 		});
 		try {
 			const baseArgs = [
+				"--collection-protocol",
+				"text-collect-v1",
 				"--split",
 				"dev",
 				"--blind",
@@ -460,6 +462,8 @@ describe("Phase 2F stable server props identity and snapshot readback", () => {
 		const mock = await startMockServer(() => ({ body: completionOf({ content: 'FINAL_ANSWER: ["C"]' }) }));
 		try {
 			const commonArgs = [
+				"--collection-protocol",
+				"text-collect-v1",
 				"--blind",
 				blindPath,
 				"--no-shuffle",

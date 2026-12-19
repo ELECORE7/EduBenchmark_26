@@ -3,20 +3,14 @@
 // separate CLI step (`text-cli-entry.mjs score --gold ...`). Works on Windows and Linux with Node >= 22.19.
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import {
-	appendFileSync,
-	closeSync,
-	createReadStream,
-	existsSync,
-	mkdirSync,
-	openSync,
-	readFileSync,
-	statSync,
-	writeFileSync,
-} from "node:fs";
+import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { inferenceRuntime, parseBackend, parseThinkingControl } from "../../pi-1.6.0/packages/edubench/src/text-eval/inference.ts";
+import { modelIdentity } from "../../pi-1.6.0/packages/edubench/src/text-eval/model-identity.ts";
+import { preflight as probeStreaming } from "../../pi-1.6.0/packages/edubench/src/text-eval/preflight.ts";
+import { RECOVERY_VERSION_V2 } from "../../pi-1.6.0/packages/edubench/src/text-eval/prompts-v2.ts";
 import { fetchProps, validateProps } from "./check-props.mjs";
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
@@ -26,7 +20,7 @@ const PRESETS_PATH = join(SCRIPT_DIR, "..", "configs", "qwen35_family_presets.js
 const TEXT_CLI_ENTRY = join(SCRIPT_DIR, "text-cli-entry.mjs");
 const VERIFY_RECEIPT_SCRIPT = join(SCRIPT_DIR, "verify-seal-receipt.mjs");
 const DEFAULT_RUNS_DIR = resolve(KIT_PARENT, "..", "qwen35-runs");
-const PROMPT_RESERVE_TOKENS = 4096;
+const RUN_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/u;
 
 // Synthetic prompts only. Preflight never reads the blind file or gold.
 const PREFLIGHT_PROMPTS = [
@@ -85,6 +79,12 @@ const VALUE_OPTIONS = new Set([
 	"presence-penalty",
 	"timeout-ms",
 	"idle-timeout-ms",
+	"queue-timeout-ms",
+	"first-token-timeout-ms",
+	"backend",
+	"quantization",
+	"thinking-control",
+	"concurrency",
 	"retry-backoff-ms",
 	"server-start-timeout-ms",
 	"collection-protocol",
@@ -95,7 +95,7 @@ const VALUE_OPTIONS = new Set([
 	"preflight-count",
 	"preflight-max-tokens",
 ]);
-const BOOLEAN_OPTIONS = new Set(["dry-run", "no-seal", "help"]);
+const BOOLEAN_OPTIONS = new Set(["dry-run", "no-seal", "help", "warmup"]);
 const COMMANDS = new Set(["run", "resume", "preflight", "seal", "status", "stop-server"]);
 
 function fail(message) {
@@ -138,13 +138,13 @@ Commands:
   run           Start an owned llama-server, run text-run (blind only), stop the server, then seal + receipt.
                 If the same --run-id already exists it automatically resumes the saved run directory.
   resume        Alias of run.
-  preflight     Start an owned llama-server and send 2 synthetic non-streaming tool-probe requests (never reads blind/gold). This checks /props, chat template/tool handling, separated thinking evidence (High) and non-thinking compatibility; it is not a v2 SSE end-to-end validation.
+  preflight     Synthetic streaming A and schema-constrained B using real request builders, no blind or gold files.
   seal          Create seal.json + external receipt for an existing complete run, then verify the receipt.
   status        Print run/seal/receipt/server status for --run-id.
   stop-server   Stop an owned llama-server recorded in <runs>/<run-id>/server/owner.json after PID/cmdline/port checks.
 
 Common options:
-  --model-file <gguf>       Model file (required for run/resume/preflight; SHA-256 is computed automatically)
+  --model-file <path>       Weight file or external checkpoint directory (SHA-256 computed automatically)
   --llama-server <file>     llama-server binary (required in managed mode; omit with --base-url for an external server)
   --preset <name>           qwen3.5-0.8b|2b|4b|9b|27b or qwen2.5-7b-instruct (auto-detected from basename if omitted)
   --gpu <8|16|24|48|80>     GPU VRAM profile (auto-detected via nvidia-smi when omitted; falls back to preset default)
@@ -156,20 +156,20 @@ Common options:
   --base-url <url>          Use an already-running external server instead of managing one (needs --server-props or live /props)
   --server-props <file>     server-props JSON for external mode (optional; fetched from /props if omitted)
   --backend-build <text>    Expected build_info (defaults to the live /props build_info)
-  --parallel <n>            Server slots / client concurrency (default from preset/GPU profile)
+  --parallel <n>            Server slots (managed v2 test defaults to 1, Dev uses the device profile)
+  --concurrency <n>         Client concurrency (1..parallel, default matches slots)
+  --thinking-control <key>  enable_thinking | thinking | reasoning_effort | none (off only)
+  --backend <name>          llama.cpp | vllm | sglang | openai-compatible (external)
+  --quantization <name>     Weight format, defaults to observed model_ftype
+  --warmup                  Run synthetic streaming probes before a dev run (excluded from client timing)
   --threads <n>             llama-server --threads (default 16; frozen 4090 D setting)
   --collection-protocol <text-collect-v1|text-collect-v2>
-                            Default text-collect-v1 (legacy v1 protocol: text-run-v2 /
-                            text-prompt-v3 / text-recover-v7). Pass text-collect-v2 explicitly to
-                            opt into text-run-v3 / text-free-v3 / text-recover-v11 / text-stream-v1
-                            (text-recover-v10 remains read-only compatible for historical runs).
-                            The runner always forwards this flag explicitly; resuming a v2 saved
-                            run with the v1 default is rejected. Never mix v1 and v2 within one
-                            run or resume, and resume rejects a missing saved plan.
-  --phase-b-mode <shadow|off>
-                            text-collect-v2 only (default shadow). The kit rejects active.
-  --idle-timeout-ms <n>     text-collect-v2 only SSE idle timeout (default 15000; <= --timeout-ms)
-  --ctx-per-slot <n>        Per-slot context (default from profile; must satisfy n_ctx >= max-tokens + 4096)
+                            Default text-collect-v2, streaming and text-recover-v15. Select legacy v1 explicitly.
+  --phase-b-mode <mode>     active (default), shadow or off. Only verified transcription can change a result.
+  --queue-timeout-ms <n>    Wait for HTTP headers, including transport and possible queueing
+  --first-token-timeout-ms <n> Wait for first content or reasoning after headers
+  --idle-timeout-ms <n>     Inter-token idle limit (default 15000)
+  --ctx-per-slot <n>        Per-slot context. v2 consults the tokenizer near the limit.
   --batch-size <n>          llama-server --batch-size (default 512)
   --ubatch-size <n>         llama-server --ubatch-size (default 128)
   --gpu-layers <n>          llama-server --n-gpu-layers (default 99)
@@ -179,8 +179,8 @@ Common options:
   --timeout-ms <n>          Per-request HTTP timeout (default from preset)
   --retry-backoff-ms <n>    Transport retry backoff (default 200)
   --server-start-timeout-ms <n>  /props wait timeout (default from preset)
-  --preflight-count <n>     Synthetic prompts for preflight (default 2, allowed 1..32)
-  --preflight-max-tokens <n>  max_tokens for synthetic preflight (default 2048)
+  --preflight-count <n>     Synthetic A requests (v2 default 3, allowed 1..32)
+  --preflight-max-tokens <n>  max_tokens for synthetic preflight (v2 default matches the run)
   --dry-run                 Resolve and print the plan/commands without starting anything or writing files
   --no-seal                 With run: skip automatic seal after a successful client run
 
@@ -193,22 +193,12 @@ Examples:
   node qwen35-eval-kit/scripts/run-qwen35-eval.mjs run --preset qwen3.5-2b --gpu 24 --thinking high --split dev \\
     --blind /data/blind/dev_blind.json --model-file /models/Qwen3.5-2B-Q4_K_M.gguf \\
     --llama-server /opt/llama.cpp/build/bin/llama-server --collection-protocol text-collect-v2 \\
-    --phase-b-mode shadow --idle-timeout-ms 15000 --run-id qwen35-2b-high-v2-dev
+    --phase-b-mode active --idle-timeout-ms 15000 --run-id qwen35-2b-high-v2-dev
 `);
 }
 
 function sha256Hex(input) {
 	return createHash("sha256").update(input).digest("hex");
-}
-
-function sha256File(path) {
-	return new Promise((resolvePromise, rejectPromise) => {
-		const hash = createHash("sha256");
-		const stream = createReadStream(path);
-		stream.on("data", (chunk) => hash.update(chunk));
-		stream.on("error", (error) => rejectPromise(new Error(`sha256 failed for ${path}: ${error.message}`)));
-		stream.on("end", () => resolvePromise(hash.digest("hex")));
-	});
 }
 
 function loadPresets() {
@@ -256,14 +246,20 @@ function parseGpuGib(raw) {
 function detectGpuName() {
 	const probe = spawnSync("nvidia-smi", ["--query-gpu=name", "--format=csv,noheader"], { encoding: "utf8" });
 	if (probe.status !== 0) return null;
-	const line = (probe.stdout || "").split(/\r?\n/).map((item) => item.trim()).find((item) => item.length > 0);
+	const line = (probe.stdout || "")
+		.split(/\r?\n/)
+		.map((item) => item.trim())
+		.find((item) => item.length > 0);
 	return line ?? null;
 }
 
 function detectGpuMemoryGiB() {
 	const probe = spawnSync("nvidia-smi", ["--query-gpu=memory.total", "--format=csv,noheader,nounits"], { encoding: "utf8" });
 	if (probe.status !== 0) return null;
-	const line = (probe.stdout || "").split(/\r?\n/).map((item) => item.trim()).find((item) => item.length > 0);
+	const line = (probe.stdout || "")
+		.split(/\r?\n/)
+		.map((item) => item.trim())
+		.find((item) => item.length > 0);
 	const mib = Number(line);
 	if (!Number.isFinite(mib) || mib <= 0) return null;
 	return Math.floor(mib / 1024);
@@ -297,9 +293,9 @@ async function resolveModelContext(values, presets) {
 	const modelFileRaw = values.get("model-file");
 	if (!modelFileRaw) throw new Error("Missing --model-file");
 	const modelFile = resolve(modelFileRaw);
-	if (!existsSync(modelFile) || !statSync(modelFile).isFile()) throw new Error(`model file not found: ${modelFile}`);
-	const bytes = statSync(modelFile).size;
-	if (bytes <= 0) throw new Error("model file is empty");
+	if (!existsSync(modelFile)) throw new Error("model file not found");
+	if (!values.has("base-url") && !statSync(modelFile).isFile()) throw new Error("Managed llama-server needs a model file");
+	const { bytes, sha256, format, files } = await modelIdentity(modelFile);
 	const modelBasename = basename(modelFile);
 	const explicitPreset = values.get("preset");
 	const presetKey = explicitPreset ?? detectPresetKey(presets, modelBasename);
@@ -313,31 +309,38 @@ async function resolveModelContext(values, presets) {
 			preset = presets.non_thinking_models[presetKey];
 			presetKind = "non_thinking";
 		} else {
-			throw new Error(`unknown --preset ${presetKey}; available: ${Object.keys(presets.models).join(", ")}, ${Object.keys(presets.non_thinking_models).join(", ")}`);
+			throw new Error(
+				`unknown --preset ${presetKey}; available: ${Object.keys(presets.models).join(", ")}, ${Object.keys(presets.non_thinking_models).join(", ")}`,
+			);
 		}
 		if (preset.supported === false) {
 			throw new Error(`preset ${presetKey} is not supported for formal evaluation: ${preset.reason ?? "unsupported"}`);
 		}
 	}
-	const sha256 = await sha256File(modelFile);
 	const stem = modelBasename.replace(/\.gguf$/iu, "");
 	if (stem.length === 0) throw new Error("model file basename is invalid");
 	const versionPrefix = values.get("model-version-prefix") ?? stem;
 	const modelId =
 		values.get("model-id") ??
+		values.get("alias") ??
 		preset?.model_id ??
-		stem.toLowerCase().replace(/[^a-z0-9._-]+/gu, "-").replace(/^-+|-+$/gu, "") ??
+		stem
+			.toLowerCase()
+			.replace(/[^a-z0-9._-]+/gu, "-")
+			.replace(/^-+|-+$/gu, "") ??
 		"model";
 	if (!modelId) throw new Error("cannot derive --model-id; pass --model-id");
 	return {
 		file: modelFile,
 		basename: modelBasename,
 		bytes,
+		identity_format: format,
+		files,
 		sha256,
 		id: values.get("model-id") ?? modelId,
 		versionPrefix,
 		version: `${versionPrefix}:${sha256}`,
-		alias: values.get("alias") ?? preset?.model_id ?? modelId,
+		alias: values.get("alias") ?? modelId,
 		presetKey: presetKey ?? null,
 		presetKind,
 		preset,
@@ -405,7 +408,7 @@ function sanitizeBaseUrl(value) {
 	return href;
 }
 
-function resolveServerConfig(values, presets, modelCtx) {
+function resolveServerConfig(values, presets, modelCtx, command) {
 	const defs = presets.defaults;
 	const preset = modelCtx.preset;
 	const requestedGib = parseGpuGib(values.get("gpu"));
@@ -419,28 +422,32 @@ function resolveServerConfig(values, presets, modelCtx) {
 		profile = vramKey ? preset.profiles[vramKey] : null;
 		profileSource = requestedGib !== null ? "explicit --gpu" : detectedGib !== null ? "nvidia-smi" : "preset default";
 	}
-	const parallel = intOption(values, "parallel", profile?.parallel ?? defs.parallel_default, 1, 1024);
+	// A memory profile alone cannot establish answer stability. Scale a managed production run only by request.
+	const streaming = values.get("collection-protocol") !== "text-collect-v1";
+	const serialDefault = streaming && !values.has("base-url") && (command === "preflight" || (values.get("split") ?? "test") === "test");
+	const defaultSlots = serialDefault ? intOption(values, "concurrency", 1, 1, 1024) : (profile?.parallel ?? defs.parallel_default);
+	const parallel = intOption(values, "parallel", defaultSlots, 1, 1024);
+	const concurrency = intOption(values, "concurrency", parallel, 1, parallel);
 	const threads = intOption(values, "threads", profile?.threads ?? defs.threads_default, 1, 1024);
-	const ctxPerSlot = intOption(values, "ctx-per-slot", profile?.ctx_per_slot ?? preset?.ctx_per_slot_default ?? defs.ctx_per_slot_default, 4096, 8000000);
+	const ctxPerSlot = intOption(
+		values,
+		"ctx-per-slot",
+		profile?.ctx_per_slot ?? preset?.ctx_per_slot_default ?? defs.ctx_per_slot_default,
+		streaming ? 2 : 4096,
+		8000000,
+	);
 	const maxTokens = intOption(values, "max-tokens", preset?.max_tokens_default ?? defs.max_tokens_default, 1, 1000000);
 	const batchSize = intOption(values, "batch-size", profile?.batch_size ?? defs.batch_size_default, 1, 65536);
 	const ubatchSize = intOption(values, "ubatch-size", profile?.ubatch_size ?? defs.ubatch_size_default, 1, 65536);
 	const nGpuLayers = intOption(values, "gpu-layers", defs.backend.n_gpu_layers, 0, 100000);
 	const timeoutMs = intOption(values, "timeout-ms", preset?.timeout_ms ?? defs.timeout_ms_default, 1);
 	const retryBackoffMs = intOption(values, "retry-backoff-ms", defs.retry_backoff_ms, 0);
-	const serverStartTimeoutMs = intOption(
-		values,
-		"server-start-timeout-ms",
-		preset?.server_start_timeout_ms ?? defs.server_start_timeout_ms_default,
-		1,
-	);
+	const serverStartTimeoutMs = intOption(values, "server-start-timeout-ms", preset?.server_start_timeout_ms ?? defs.server_start_timeout_ms_default, 1);
 	const host = values.get("host") ?? defs.host;
 	const port = intOption(values, "port", defs.port, 1, 65535);
 	const reserve = preset?.prompt_reserve_tokens ?? defs.prompt_reserve_tokens;
-	if (ctxPerSlot < maxTokens + reserve) {
-		throw new Error(
-			`--ctx-per-slot ${ctxPerSlot} is smaller than --max-tokens ${maxTokens} + reserve ${reserve}; use at least ${maxTokens + reserve}`,
-		);
+	if (values.get("collection-protocol") === "text-collect-v1" && ctxPerSlot < maxTokens + reserve) {
+		throw new Error(`--ctx-per-slot ${ctxPerSlot} is smaller than --max-tokens ${maxTokens} + reserve ${reserve}; use at least ${maxTokens + reserve}`);
 	}
 	if (ubatchSize > batchSize) throw new Error("--ubatch-size must not exceed --batch-size");
 	const managed = !values.has("base-url");
@@ -459,6 +466,7 @@ function resolveServerConfig(values, presets, modelCtx) {
 		port,
 		base_url: baseUrl,
 		parallel,
+		concurrency,
 		threads,
 		ctx_per_slot: ctxPerSlot,
 		ctx_total: ctxPerSlot * parallel,
@@ -466,7 +474,8 @@ function resolveServerConfig(values, presets, modelCtx) {
 		ubatch_size: ubatchSize,
 		n_gpu_layers: nGpuLayers,
 		max_tokens: maxTokens,
-		reserve_tokens: reserve,
+		reserve_tokens: streaming ? null : reserve,
+		context_policy: streaming ? "measure-near-limit" : "legacy-reserve",
 		timeout_ms: timeoutMs,
 		retry_backoff_ms: retryBackoffMs,
 		server_start_timeout_ms: serverStartTimeoutMs,
@@ -490,9 +499,7 @@ async function resolveBlind(values, split) {
 	if (!blindRaw) throw new Error("Missing --blind");
 	const blindPath = resolve(blindRaw);
 	if (!existsSync(blindPath)) throw new Error(`blind file not found: ${blindPath}`);
-	const { loadBlindDataset } = await import(
-		pathToFileURL(join(PI_ROOT, "packages", "edubench", "src", "text-eval", "blind.ts")).href
-	);
+	const { loadBlindDataset } = await import(pathToFileURL(join(PI_ROOT, "packages", "edubench", "src", "text-eval", "blind.ts")).href);
 	let blind;
 	try {
 		blind = await loadBlindDataset(blindPath, { split });
@@ -579,7 +586,7 @@ function buildClientArgs(plan, propsPath, includeResume) {
 		"--run-id",
 		plan.run_id,
 		"--concurrency",
-		String(s.parallel),
+		String(s.concurrency),
 		"--timeout-ms",
 		String(s.timeout_ms),
 		"--retry-backoff-ms",
@@ -592,6 +599,16 @@ function buildClientArgs(plan, propsPath, includeResume) {
 	args.push("--collection-protocol", plan.collection_protocol);
 	if (plan.collection_protocol === "text-collect-v2") {
 		args.push(
+			"--thinking-control",
+			plan.protocol.thinking_control,
+			"--backend",
+			plan.protocol.backend,
+			...(plan.protocol.quantization ? ["--quantization", plan.protocol.quantization] : []),
+			...(s.managed ? ["--server-args-sha256", sha256Hex(JSON.stringify(plan.server_args))] : []),
+			"--queue-timeout-ms",
+			String(plan.protocol.queue_timeout_ms),
+			"--first-token-timeout-ms",
+			String(plan.protocol.first_token_timeout_ms),
 			"--idle-timeout-ms",
 			String(plan.protocol.idle_timeout_ms),
 			"--phase-b-mode",
@@ -614,8 +631,10 @@ async function buildPlan(command, values, presets) {
 	const modelCtx = await resolveModelContext(values, presets);
 	const thinking = resolveThinking(values, modelCtx, command === "run" || command === "resume");
 	const sampling = resolveSampling(presets, values, modelCtx);
-	const server = resolveServerConfig(values, presets, modelCtx);
-	const collectionProtocol = values.get("collection-protocol") ?? "text-collect-v1";
+	const server = resolveServerConfig(values, presets, modelCtx, command);
+	if (values.has("backend") && values.get("backend") !== "llama.cpp" && !values.has("server-props"))
+		throw new Error("External deployments without /props need --server-props from prepare-deployment.mjs");
+	const collectionProtocol = values.get("collection-protocol") ?? "text-collect-v2";
 	if (collectionProtocol !== "text-collect-v1" && collectionProtocol !== "text-collect-v2") {
 		throw new Error("--collection-protocol must be text-collect-v1 or text-collect-v2");
 	}
@@ -625,14 +644,27 @@ async function buildPlan(command, values, presets) {
 	if (!isV2 && (phaseBRequested !== undefined || idleTimeoutRequested !== undefined)) {
 		throw new Error("--phase-b-mode and --idle-timeout-ms require --collection-protocol text-collect-v2");
 	}
+	if (!isV2 && ["queue-timeout-ms", "first-token-timeout-ms", "backend", "thinking-control", "quantization"].some((key) => values.has(key)))
+		throw new Error("Deployment controls require text-collect-v2");
+	const control = isV2
+		? parseThinkingControl(
+				values.get("thinking-control") ??
+					(modelCtx.presetKind === "non_thinking" || values.get("backend") === "openai-compatible" ? "none" : "enable_thinking"),
+			)
+		: null;
+	if (control === "none" && thinking !== "off") throw new Error("Thinking high needs a supported control");
+	const backend = isV2 ? parseBackend(values.get("backend") ?? "llama.cpp") : null;
+	if (backend === "openai-compatible" && (sampling.top_k !== 0 || sampling.min_p !== 0)) throw new Error("Portable backend requires --top-k 0 --min-p 0");
+	if (isV2 && server.managed && backend !== "llama.cpp") throw new Error("Use --base-url to evaluate an external backend");
+	if (isV2 && modelCtx.alias !== modelCtx.id) throw new Error("--alias and --model-id must match the served model");
 	let phaseBMode = null;
 	let idleTimeoutMs = null;
 	if (isV2) {
-		phaseBMode = phaseBRequested ?? "shadow";
-		if (phaseBMode !== "shadow" && phaseBMode !== "off") {
-			throw new Error("--phase-b-mode must be shadow or off (the kit does not expose active)");
+		phaseBMode = phaseBRequested ?? "active";
+		if (!["active", "shadow", "off"].includes(phaseBMode)) {
+			throw new Error("--phase-b-mode must be active, shadow or off");
 		}
-		idleTimeoutMs = intOption(values, "idle-timeout-ms", 15000, 1);
+		idleTimeoutMs = intOption(values, "idle-timeout-ms", Math.min(15000, server.timeout_ms), 1);
 		if (idleTimeoutMs > server.timeout_ms) {
 			throw new Error(`--idle-timeout-ms ${idleTimeoutMs} cannot exceed --timeout-ms ${server.timeout_ms}`);
 		}
@@ -653,23 +685,27 @@ async function buildPlan(command, values, presets) {
 			const shortId = (modelCtx.presetKey ?? modelCtx.id).replace(/[^A-Za-z0-9._-]+/gu, "-");
 			runId = `preflight-${shortId}-${thinking}-${Date.now()}`;
 		}
-		const count = intOption(values, "preflight-count", 2, 1, 32);
-		const maxTokens = intOption(values, "preflight-max-tokens", 2048, 1, 8192);
-		if (maxTokens + 1024 > server.ctx_per_slot) {
+		if (values.has("blind") || values.has("split")) throw new Error("Preflight is synthetic only. Omit --blind and --split.");
+		const count = intOption(values, "preflight-count", isV2 ? 3 : 2, 1, 32);
+		const maxTokens = intOption(values, "preflight-max-tokens", isV2 ? server.max_tokens : 2048, 1, 1000000);
+		if (!isV2 && maxTokens + 1024 > server.ctx_per_slot) {
 			throw new Error(`--preflight-max-tokens ${maxTokens} is too large for ctx_per_slot ${server.ctx_per_slot}`);
 		}
 		preflight = {
 			count,
 			max_tokens: maxTokens,
-			prompts: PREFLIGHT_PROMPTS.slice(0, count),
+			prompts: isV2
+				? Array.from({ length: count }, (_, i) => ["single_choice", "multiple_choice", "fill_blank"][i % 3])
+				: Array.from({ length: count }, (_, i) => PREFLIGHT_PROMPTS[i % PREFLIGHT_PROMPTS.length]),
 			synthetic_only: true,
 			official_questions_used: false,
 			gold_read: false,
 		};
 	}
-	if (!/^[A-Za-z0-9._-]+$/u.test(runId)) throw new Error("--run-id may only contain letters, digits, dot, underscore and dash");
+	if (!RUN_ID.test(runId)) throw new Error("--run-id may only contain letters, digits, dot, underscore and dash");
 	const runRoot = join(runsDir, runId);
 	const runDir = join(runRoot, "client", `run-${runId}`);
+	if (command === "preflight" && existsSync(runRoot)) throw new Error("Preflight needs an unused run-id");
 	const plan = {
 		schema: "qwen35-eval-kit-plan-v1",
 		created_at: new Date().toISOString(),
@@ -687,7 +723,12 @@ async function buildPlan(command, values, presets) {
 			family: isV2 ? "v2" : "v1",
 			run_protocol_version: isV2 ? "text-run-v3" : "text-run-v2",
 			prompt_version: isV2 ? "text-free-v3" : "text-prompt-v3",
-			recovery_version: isV2 ? "text-recover-v11" : "text-recover-v7",
+			recovery_version: isV2 ? RECOVERY_VERSION_V2 : "text-recover-v7",
+			thinking_control: control,
+			backend,
+			quantization: values.get("quantization") ?? null,
+			queue_timeout_ms: isV2 ? intOption(values, "queue-timeout-ms", Math.min(120000, server.timeout_ms), 1, server.timeout_ms) : null,
+			first_token_timeout_ms: isV2 ? intOption(values, "first-token-timeout-ms", Math.min(120000, server.timeout_ms), 1, server.timeout_ms) : null,
 			event_version: isV2 ? "text-stream-v1" : null,
 			phase_b_mode: phaseBMode,
 			idle_timeout_ms: idleTimeoutMs,
@@ -829,6 +870,7 @@ async function startManagedServer(plan, values) {
 			cwd: plan.run_root,
 			stdio: ["ignore", outFd, errFd],
 			env: process.env,
+			windowsHide: true,
 		});
 	} catch (error) {
 		closeSync(outFd);
@@ -916,6 +958,7 @@ async function validateAndPersistProps(plan, propsText) {
 		modelFile: plan.model.file,
 		parallel: plan.server.parallel,
 		maxTokens: plan.server.max_tokens,
+		adaptiveBudget: plan.protocol.family === "v2",
 		ctxPerSlot: plan.server.ctx_per_slot,
 		backendBuild: plan.server.backend_build_override ?? undefined,
 	});
@@ -930,6 +973,7 @@ async function validateAndPersistProps(plan, propsText) {
 	if (!result.ok) {
 		throw new Error(`live /props validation failed:\n${result.errors.join("\n")}`);
 	}
+	if (plan.protocol.family === "v2" && result.observed.model_alias !== plan.model.id) throw new Error("server model_alias does not match model-id");
 	writeFileSync(plan.paths.props_raw, `${JSON.stringify(props, null, 2)}\n`, "utf8");
 	writeFileSync(plan.paths.props_validated, `${JSON.stringify(props, null, 2)}\n`, "utf8");
 	plan.server.backend_build = plan.server.backend_build_override ?? result.observed.build_info;
@@ -974,6 +1018,13 @@ function compareSavedPlan(saved, current) {
 		["protocol.recovery_version", saved.protocol?.recovery_version ?? "text-recover-v7", current.protocol.recovery_version],
 		["protocol.phase_b_mode", saved.protocol?.phase_b_mode ?? null, current.protocol.phase_b_mode],
 		["protocol.idle_timeout_ms", saved.protocol?.idle_timeout_ms ?? null, current.protocol.idle_timeout_ms],
+		...["backend", "quantization", "thinking_control", "queue_timeout_ms", "first_token_timeout_ms"].map((key) => [
+			"protocol." + key,
+			saved.protocol?.[key] ?? null,
+			current.protocol[key],
+		]),
+		["server.managed", saved.server?.managed, current.server.managed],
+		["server.concurrency", saved.server?.concurrency ?? saved.server?.parallel, current.server.concurrency],
 		["server.parallel", saved.server?.parallel, current.server.parallel],
 		["server.threads", saved.server?.threads ?? 16, current.server.threads],
 		["server.ctx_per_slot", saved.server?.ctx_per_slot, current.server.ctx_per_slot],
@@ -1191,9 +1242,12 @@ async function commandRun(plan, values, command) {
 			await prepareExternalProps(plan, values);
 		}
 		if (prior && prior.server?.backend_build && plan.server.backend_build && prior.server.backend_build !== plan.server.backend_build) {
-			throw new Error(
-				`cannot resume run ${plan.run_id}: backend build changed (saved=${prior.server.backend_build} current=${plan.server.backend_build})`,
-			);
+			throw new Error(`cannot resume run ${plan.run_id}: backend build changed (saved=${prior.server.backend_build} current=${plan.server.backend_build})`);
+		}
+		plan.client_args = buildClientArgs(plan, plan.paths.props_validated, clientDirExists);
+		if (values.flags.has("warmup") && plan.protocol.family === "v2" && plan.split !== "test" && !clientDirExists) {
+			const report = await streamingPreflight(plan);
+			writeJson(plan.paths.preflight_report, report);
 		}
 		const planToWrite = { ...plan, created_at: prior?.created_at ?? plan.created_at, updated_at: new Date().toISOString(), command };
 		writeJson(planPath, planToWrite);
@@ -1227,12 +1281,13 @@ async function commandRun(plan, values, command) {
 					threads: plan.server.threads,
 					model_sha256: plan.model.sha256,
 					blind_sha256: plan.blind.sha256,
-					server_stopped: true,
+					server_stopped: plan.server.managed,
 					sealed: sealed !== null,
 					seal_sha256: sealed?.seal_sha256 ?? null,
 					receipt_path: sealed?.receipt_path ?? null,
 					receipt_sha256: sealed?.receipt_sha256 ?? null,
-					next_step: "Offline only: run text-cli-entry.mjs score --run-dir <run_dir> --gold <local-gold.json> --out-dir <predictions-dir>. Never pass gold to inference.",
+					next_step:
+						"Offline only: run text-cli-entry.mjs score --run-dir <run_dir> --gold <local-gold.json> --out-dir <predictions-dir>. Never pass gold to inference.",
 				},
 				null,
 				2,
@@ -1386,6 +1441,40 @@ async function runPool(items, limit, worker) {
 	return results;
 }
 
+async function streamingPreflight(plan) {
+	const { server: s, protocol: p } = plan;
+	const inference = inferenceRuntime(s.timeout_ms, {
+		backend: p.backend,
+		quantization: p.quantization,
+		context_window: s.ctx_per_slot,
+		server_slots: s.parallel,
+		thinking_control: p.thinking_control,
+		queue_timeout_ms: p.queue_timeout_ms,
+		first_token_timeout_ms: p.first_token_timeout_ms,
+	});
+	const report = await probeStreaming({
+		model_id: plan.model.id,
+		thinking: plan.thinking,
+		inference,
+		baseUrl: s.base_url,
+		apiKey: process.env.LLAMA_API_KEY?.trim() || null,
+		phaseBMode: p.phase_b_mode,
+		idleTimeoutMs: p.idle_timeout_ms,
+		timeoutMs: s.timeout_ms,
+		count: plan.preflight?.count ?? 1,
+		decoding: { ...plan.sampling, max_tokens: plan.preflight?.max_tokens ?? s.max_tokens, seed_mode: "sha256-id-v1" },
+	});
+	return {
+		schema: "edubench-stream-preflight-v2",
+		ok: true,
+		synthetic_only: true,
+		run_id: plan.run_id,
+		model_sha256: plan.model.sha256,
+		backend_build: s.backend_build,
+		...report,
+	};
+}
+
 async function commandPreflight(plan, values) {
 	if (values.flags.has("dry-run")) {
 		const output = JSON.parse(JSON.stringify(plan));
@@ -1398,7 +1487,7 @@ async function commandPreflight(plan, values) {
 	mkdirSync(join(plan.run_root, "analysis"), { recursive: true });
 	mkdirSync(join(plan.run_root, "orchestrator"), { recursive: true });
 	let serverState = null;
-	let external = !plan.server.managed;
+	const external = !plan.server.managed;
 	try {
 		if (plan.server.managed) {
 			const started = await startManagedServer(plan, values);
@@ -1408,6 +1497,18 @@ async function commandPreflight(plan, values) {
 			await prepareExternalProps(plan, values);
 		}
 		writeJson(plan.paths.orchestrator_plan, { ...plan, updated_at: new Date().toISOString() });
+		if (plan.protocol.family === "v2") {
+			const report = await streamingPreflight(plan);
+			if (serverState) {
+				await stopServer(plan, serverState, "preflight-finished");
+				serverState = null;
+			}
+			report.server_stopped = plan.server.managed;
+			report.port_closed = plan.server.managed ? await isPortFree(plan.server.host, plan.server.port) : null;
+			writeJson(plan.paths.preflight_report, report);
+			console.log(JSON.stringify(report, null, 2));
+			return;
+		}
 		const count = plan.preflight.count;
 		const prompts = plan.preflight.prompts;
 		const concurrency = Math.min(plan.server.parallel, count);
@@ -1502,6 +1603,7 @@ async function commandPreflight(plan, values) {
 		console.log(`preflight_ok=true report=${plan.paths.preflight_report}`);
 	} catch (error) {
 		if (serverState) await stopServer(plan, serverState, "preflight-failed").catch(() => {});
+		if (plan.protocol.family === "v2") writeJson(plan.paths.preflight_report, { ok: false, synthetic_only: true, error: error.message });
 		throw error;
 	}
 }
@@ -1509,7 +1611,7 @@ async function commandPreflight(plan, values) {
 function commandSeal(values) {
 	const runId = values.get("run-id");
 	if (!runId) throw new Error("Missing --run-id");
-	if (!/^[A-Za-z0-9._-]+$/u.test(runId)) throw new Error("--run-id may only contain letters, digits, dot, underscore and dash");
+	if (!RUN_ID.test(runId)) throw new Error("--run-id may only contain letters, digits, dot, underscore and dash");
 	const runsDir = values.get("runs-dir") ? resolve(values.get("runs-dir")) : DEFAULT_RUNS_DIR;
 	const runRoot = join(runsDir, runId);
 	const runDir = join(runRoot, "client", `run-${runId}`);
@@ -1574,11 +1676,9 @@ function readProcessCmdline(pid) {
 		}
 	}
 	if (process.platform === "win32") {
-		const probe = spawnSync(
-			"powershell.exe",
-			["-NoProfile", "-Command", `(Get-CimInstance Win32_Process -Filter "ProcessId=${pid}").CommandLine`],
-			{ encoding: "utf8" },
-		);
+		const probe = spawnSync("powershell.exe", ["-NoProfile", "-Command", `(Get-CimInstance Win32_Process -Filter "ProcessId=${pid}").CommandLine`], {
+			encoding: "utf8",
+		});
 		return probe.status === 0 ? probe.stdout.trim() : null;
 	}
 	const probe = spawnSync("ps", ["-o", "command=", "-p", String(pid)], { encoding: "utf8" });
@@ -1646,6 +1746,7 @@ async function commandStopServer(values) {
 async function main() {
 	const opts = parseCli(process.argv.slice(2));
 	const { command, values, flags } = opts;
+	if (values.has("run-id") && !RUN_ID.test(values.get("run-id"))) throw new Error("Invalid --run-id");
 	if (flags.has("help") || command === "help") {
 		printHelp();
 		return;

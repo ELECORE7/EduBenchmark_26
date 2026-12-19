@@ -1,8 +1,11 @@
 /** Phase 2 frozen v2 protocol constants, prompts, schemas and request body builders. */
 
+import { thinkingFields } from "./inference.ts";
 import { canonicalJson, sha256Hex } from "./normalization.ts";
 import type { PhaseBCandidate } from "./recovery-v8.ts";
+import { RECOVERY_VERSION_V15 } from "./recovery-v12.ts";
 import type {
+	Backend,
 	BlindQuestion,
 	ChatMessage,
 	CompletionRequestBody,
@@ -11,13 +14,14 @@ import type {
 	PhaseBMode,
 	TextProtocol,
 	TextQuestionType,
+	ThinkingControl,
 	ThinkingMode,
 } from "./types.ts";
 
 export const COLLECTION_PROTOCOL_V2 = "text-collect-v2";
 export const RUN_PROTOCOL_VERSION_V2 = "text-run-v3";
 export const PROMPT_VERSION_V2 = "text-free-v3";
-export const RECOVERY_VERSION_V2 = "text-recover-v11";
+export const RECOVERY_VERSION_V2 = RECOVERY_VERSION_V15;
 export const EVENT_VERSION_V2 = "text-stream-v1";
 export const PHASE_B_DEFAULT_MAX_TOKENS = 64;
 export const PHASE_B_MAX_TOKENS_CAP = 64;
@@ -252,6 +256,8 @@ export function buildPhaseBMessages(input: {
 
 export function buildV2ARequestBody(input: {
 	readonly model_id: string;
+	readonly control?: ThinkingControl;
+	readonly backend?: Backend;
 	readonly thinking: ThinkingMode;
 	readonly decoding: DecodingConfig;
 	readonly messages: readonly ChatMessage[];
@@ -262,18 +268,19 @@ export function buildV2ARequestBody(input: {
 		messages: input.messages,
 		temperature: input.decoding.temperature,
 		top_p: input.decoding.top_p,
-		top_k: input.decoding.top_k,
-		min_p: input.decoding.min_p,
+		...(input.backend === "openai-compatible" ? {} : { top_k: input.decoding.top_k, min_p: input.decoding.min_p }),
 		presence_penalty: input.decoding.presence_penalty,
 		max_tokens: input.decoding.max_tokens,
 		stream: true,
 		seed: input.seed,
-		chat_template_kwargs: { enable_thinking: input.thinking === "high" },
+		...thinkingFields(input.thinking, input.control),
 	};
 }
 
 export function buildV2BRequestBody(input: {
 	readonly model_id: string;
+	readonly control?: ThinkingControl;
+	readonly backend?: Backend;
 	readonly question: BlindQuestion;
 	readonly messages: readonly ChatMessage[];
 	readonly seed: number;
@@ -285,13 +292,12 @@ export function buildV2BRequestBody(input: {
 		messages: input.messages,
 		temperature: 0,
 		top_p: 1,
-		top_k: 1,
-		min_p: 0,
+		...(input.backend === "openai-compatible" ? {} : { top_k: 1, min_p: 0 }),
 		presence_penalty: 0,
 		max_tokens: maxTokens,
 		stream: true,
 		seed: input.seed,
-		chat_template_kwargs: { enable_thinking: false },
+		...thinkingFields("off", input.control),
 		response_format: {
 			type: "json_schema",
 			json_schema: {
@@ -376,12 +382,14 @@ export function protocolPromptFieldsV2(): Pick<
 
 /** Builds the exact deterministic A request for v2 validation/hash checks. */
 export function buildV2RequestForValidation(input: {
-	readonly protocol: Pick<TextProtocol, "model_id" | "thinking" | "decoding">;
+	readonly protocol: Pick<TextProtocol, "model_id" | "thinking" | "decoding" | "inference">;
 	readonly question: BlindQuestion;
 	readonly seed: number;
 }): CompletionRequestBody {
 	return buildV2ARequestBody({
 		model_id: input.protocol.model_id,
+		control: input.protocol.inference?.thinking_control,
+		backend: input.protocol.inference?.backend,
 		thinking: input.protocol.thinking,
 		decoding: input.protocol.decoding,
 		messages: buildAPromptMessages(input.question),

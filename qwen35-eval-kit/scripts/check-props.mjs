@@ -24,7 +24,11 @@ function isPlainObject(value) {
 }
 
 function basenameBoth(value) {
-	return String(value ?? "").split(/[\\/]/u).at(-1) ?? "";
+	return (
+		String(value ?? "")
+			.split(/[\\/]/u)
+			.at(-1) ?? ""
+	);
 }
 
 function safeString(value, max = 80) {
@@ -45,6 +49,7 @@ export async function validateProps(input) {
 		backendBuild,
 		chatTemplateSha256,
 		reserveTokens = DEFAULT_RESERVE_TOKENS,
+		adaptiveBudget = false,
 	} = input;
 	if (!Number.isSafeInteger(maxTokens) || maxTokens < 1) throw new Error("maxTokens must be a positive integer");
 	if (!Number.isSafeInteger(reserveTokens) || reserveTokens < 1) throw new Error("reserveTokens must be a positive integer");
@@ -82,16 +87,14 @@ export async function validateProps(input) {
 	const buildInfo = safeString(sanitized.build_info, 128);
 	const totalSlots = sanitized.total_slots;
 	const modalities = isPlainObject(sanitized.modalities) ? sanitized.modalities : null;
-	const templateSha = typeof sanitized.chat_template_sha256 === "string" && SHA256_HEX.test(sanitized.chat_template_sha256) ? sanitized.chat_template_sha256 : null;
+	const templateSha =
+		typeof sanitized.chat_template_sha256 === "string" && SHA256_HEX.test(sanitized.chat_template_sha256) ? sanitized.chat_template_sha256 : null;
 	const templateChars = sanitized.chat_template_chars;
 
 	check("model_path_present", modelFileFromProps !== null, modelFileFromProps ?? "model_path missing or basename invalid");
 	if (modelFile) {
 		const expected = basename(resolve(modelFile));
-		const matches =
-			process.platform === "win32"
-				? (modelFileFromProps ?? "").toLowerCase() === expected.toLowerCase()
-				: modelFileFromProps === expected;
+		const matches = process.platform === "win32" ? (modelFileFromProps ?? "").toLowerCase() === expected.toLowerCase() : modelFileFromProps === expected;
 		check("model_file_match", matches, `props model_file=${modelFileFromProps ?? "null"} expected=${expected}`);
 	} else {
 		checks.model_file_match = { ok: null, detail: "not checked (no --model-file)" };
@@ -104,11 +107,7 @@ export async function validateProps(input) {
 		checks.build_info_match = { ok: null, detail: "not checked (no --backend-build)" };
 	}
 	check("modalities_vision_false", modalities?.vision === false, `modalities.vision=${String(modalities?.vision)} (must be false; never pass --mmproj)`);
-	check(
-		"total_slots_present",
-		Number.isSafeInteger(totalSlots) && totalSlots > 0,
-		`total_slots=${String(totalSlots)}`,
-	);
+	check("total_slots_present", Number.isSafeInteger(totalSlots) && totalSlots > 0, `total_slots=${String(totalSlots)}`);
 	if (parallel !== undefined && parallel !== null) {
 		check("total_slots_match", totalSlots === parallel, `total_slots=${String(totalSlots)} expected=${parallel}`);
 	} else {
@@ -117,8 +116,10 @@ export async function validateProps(input) {
 	check("n_ctx_present", Number.isSafeInteger(nCtx) && nCtx > 0, `n_ctx=${String(nCtx)}`);
 	check(
 		"n_ctx_min_reserve",
-		Number.isSafeInteger(nCtx) && nCtx >= maxTokens + reserveTokens,
-		`n_ctx=${String(nCtx)} must be >= max_tokens(${maxTokens}) + reserve(${reserveTokens}) = ${maxTokens + reserveTokens}`,
+		Number.isSafeInteger(nCtx) && (adaptiveBudget ? nCtx >= 2 : nCtx >= maxTokens + reserveTokens),
+		adaptiveBudget
+			? "v2 measures prompt cost per request"
+			: `n_ctx=${String(nCtx)} must be >= max_tokens(${maxTokens}) + reserve(${reserveTokens}) = ${maxTokens + reserveTokens}`,
 	);
 	if (ctxPerSlot !== undefined && ctxPerSlot !== null) {
 		check("n_ctx_match", nCtx === ctxPerSlot, `n_ctx=${String(nCtx)} expected=${ctxPerSlot}`);

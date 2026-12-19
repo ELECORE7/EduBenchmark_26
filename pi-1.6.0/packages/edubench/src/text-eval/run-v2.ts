@@ -1,11 +1,13 @@
 /**
  * text-run-v3 runner: streaming Phase A, deterministic D, optional shadow/active Phase B and V gate.
- * No independent R3/reinference and no uncertain transport retries exist in this state machine.
+ * Only failed transports and explicit server rejections with no response may retry.
  * Every physical attempt is event-sourced before the call; persisted stream fragments are rebuilt on resume.
  */
 
-import { callCompletionStream, type StreamingCallResult } from "./client.ts";
+import { setTimeout as delay } from "node:timers/promises";
+import { callCompletionStream, replayStream, type StreamingCallResult } from "./client.ts";
 import { TextRunFatalError } from "./errors.ts";
+import { thinkingObservation } from "./inference.ts";
 import { isPlainObject, sha256Hex } from "./normalization.ts";
 import { deriveSeed, requestSha256 } from "./prompts.ts";
 import {
@@ -17,14 +19,13 @@ import {
 	phaseBModeOf,
 } from "./prompts-v2.ts";
 import {
-	analyzeCompletionV10,
-	analyzeCompletionV11,
 	parsePhaseBSubmission,
 	phaseBCandidateOf,
-	RECOVERY_VERSION_V10,
 	type RecoveryOutcomeV8,
 	verifyPhaseBSubmission,
 } from "./recovery-v8.ts";
+import { collectorFor, verifyTranscription } from "./recovery-v12.ts";
+import { contextRefusal, measurePrompt, outputBudget, type RetryPlan, retryPlan } from "./request-policy.ts";
 import { type RunStore, readStreamRecords, StorageError } from "./storage.ts";
 import type {
 	AnomalyReason,
@@ -204,78 +205,6 @@ function anomalyFromOutcomeV2(
 	}
 }
 
-type StreamRecordEntry = {
-	readonly record: unknown;
-};
-
-function unwrapStreamRecord(entry: unknown): unknown {
-	if (isPlainObject(entry) && "record" in entry) return (entry as StreamRecordEntry).record;
-	return entry;
-}
-
-function reconstructPartialCompletion(records: readonly unknown[]): ParsedCompletion | null {
-	let content = "";
-	let reasoningContent = "";
-	let rawSse = "";
-	let finishReason: string | null = null;
-	let usage: unknown = null;
-	let tokenCount = 0;
-	for (const entry of records) {
-		const record = unwrapStreamRecord(entry);
-		if (!isPlainObject(record)) continue;
-		if (record.kind === "token") {
-			const delta = typeof record.delta === "string" ? record.delta : "";
-			if (record.channel === "content" && delta.length > 0) {
-				content += delta;
-				tokenCount++;
-			} else if (record.channel === "reasoning_content" && delta.length > 0) {
-				reasoningContent += delta;
-				tokenCount++;
-			}
-		} else if (record.kind === "sse_chunk" && typeof record.text === "string") {
-			rawSse += record.text;
-		} else if (record.kind === "finish" && typeof record.finish_reason === "string") {
-			finishReason = record.finish_reason;
-		} else if (record.kind === "usage") {
-			usage = record.usage;
-		}
-	}
-	if (tokenCount === 0 || (content.length === 0 && reasoningContent.length === 0)) return null;
-	return {
-		finishReason: finishReason ?? "unknown",
-		content,
-		reasoningContent: reasoningContent.length > 0 ? reasoningContent : null,
-		toolCalls: [],
-		usage,
-		systemFingerprint: null,
-		raw: {
-			id: "chatcmpl-recovered-stream",
-			object: "chat.completion",
-			recovered_from_stream_records: records.length,
-			usage,
-			choices: [
-				{
-					index: 0,
-					finish_reason: finishReason,
-					message: {
-						role: "assistant",
-						content,
-						reasoning_content: reasoningContent.length > 0 ? reasoningContent : null,
-						tool_calls: [],
-					},
-				},
-			],
-			_stream: {
-				recovered_from_stream: true,
-				record_count: records.length,
-				token_events: tokenCount,
-				finish_reason: finishReason,
-				raw_sse_chars: rawSse.length,
-			},
-		},
-	};
-}
-
 async function loadAttemptsV2(questionId: string, store: RunStore): Promise<AttemptViewV2[]> {
 	const events = store.eventsFor(questionId);
 	const intents = new Map<string, RequestIntentEvent>();
@@ -293,11 +222,19 @@ async function loadAttemptsV2(questionId: string, store: RunStore): Promise<Atte
 		if (results.has(intent.attempt_id)) continue;
 		const stage: CollectionStage = intent.base_phase === "b_submit" ? "B" : "A";
 		const records = await readStreamRecords(store.runDir, intent.attempt_id);
-		const reconstructed = reconstructPartialCompletion(records);
+		const restored = replayStream(
+			{
+				model: intent.request.model,
+				idleTimeoutMs: store.protocol.idle_timeout_ms ?? 15000,
+				queueTimeoutMs: store.protocol.inference?.queue_timeout_ms,
+				firstTokenTimeoutMs: store.protocol.inference?.first_token_timeout_ms,
+				totalTimeoutMs: store.protocol.timeout_ms,
+			},
+			records,
+		);
+		const reconstructed = restored?.completion;
 		let result: RequestResultEvent;
-		if (reconstructed !== null) {
-			// The attempt produced persisted SSE token fragments before the crash: rebuild the partial
-			// completion from the sidecar and let D/V decide, never silently resend or discard it.
+		if (restored && reconstructed) {
 			result = store.appendResult({
 				question_id: questionId,
 				attempt_id: intent.attempt_id,
@@ -305,16 +242,12 @@ async function loadAttemptsV2(questionId: string, store: RunStore): Promise<Atte
 				base_phase: intent.base_phase,
 				status: "response",
 				http_status: 200,
-				duration_ms: 0,
+				duration_ms: restored.meta.duration_ms,
 				response: reconstructed,
-				partial: true,
-				stream_meta: {
-					recovered_from_stream: true,
-					stream_records: records.length,
-					content_chars: reconstructed.content.length,
-					reasoning_chars: reconstructed.reasoningContent?.length ?? 0,
-				},
-				error: "rebuilt partial response from persisted stream fragments after resume",
+				partial: restored.partial,
+				stream_meta: restored.meta,
+				thinking_observation: thinkingObservation(reconstructed),
+				...(restored.partial ? { error: "partial SSE response recovered after resume" } : {}),
 				collection_stage: stage,
 				recovery_kind: "none",
 			});
@@ -323,7 +256,7 @@ async function loadAttemptsV2(questionId: string, store: RunStore): Promise<Atte
 				attempt_id: intent.attempt_id,
 				stage,
 				action: "recover_unresolved_intent",
-				outcome: "recovered_partial",
+				outcome: restored.partial ? "recovered_partial" : "recovered_complete",
 				source: null,
 				detail: {
 					phase: intent.phase,
@@ -382,6 +315,8 @@ function buildV2RequestBodyForAttempt(input: {
 			seed,
 			body: buildV2ARequestBody({
 				model_id: input.store.protocol.model_id,
+				control: input.store.protocol.inference?.thinking_control,
+				backend: input.store.protocol.inference?.backend,
 				thinking: input.store.protocol.thinking,
 				decoding: input.store.protocol.decoding,
 				messages: buildAPromptMessages(input.question),
@@ -402,6 +337,8 @@ function buildV2RequestBodyForAttempt(input: {
 		seed,
 		body: buildV2BRequestBody({
 			model_id: input.store.protocol.model_id,
+			control: input.store.protocol.inference?.thinking_control,
+			backend: input.store.protocol.inference?.backend,
 			question: input.question,
 			messages,
 			seed,
@@ -416,27 +353,38 @@ async function sendAttemptV2(input: {
 	readonly options: RunV2Options;
 	readonly pendingAction: "a_solve" | "b_submit";
 	readonly attemptNo: number;
+	readonly retry: RetryPlan | null;
 	readonly aCompletion: ParsedCompletion | null;
 	readonly aOutcome: RecoveryOutcomeV8 | null;
 }): Promise<AttemptViewV2> {
 	const { question, store, options, pendingAction, attemptNo } = input;
-	const request = buildV2RequestBodyForAttempt({
+	const built = buildV2RequestBodyForAttempt({
 		question,
 		store,
 		pendingAction,
 		aCompletion: input.aCompletion,
 		aOutcome: input.aOutcome,
 	});
+	const budget = input.retry ? input.retry.budget : await measurePrompt(built.body, store.protocol, options.apiKey);
+	const request = {
+		seed: built.seed,
+		body: { ...built.body, max_tokens: outputBudget(built.body.max_tokens, budget) },
+	};
 	const attemptId = `${sha256Hex(question.id).slice(0, 12)}-a${attemptNo}`;
 	const stage: CollectionStage = pendingAction === "b_submit" ? "B" : "A";
-	const baseRecoveryKind: RecoveryKind = pendingAction === "b_submit" ? "constrained_submit" : "none";
+	const baseRecoveryKind: RecoveryKind = input.retry
+		? "transport_retry"
+		: pendingAction === "b_submit"
+			? "constrained_submit"
+			: "none";
 	const intent = store.appendIntent({
 		question_id: question.id,
 		attempt_id: attemptId,
 		attempt_no: attemptNo,
-		phase: pendingAction,
+		phase: input.retry ? "t_retry" : pendingAction,
 		base_phase: pendingAction,
-		retry_of: null,
+		retry_of: input.retry?.previous.attempt_id ?? null,
+		...(budget ? { context_budget: budget } : {}),
 		seed: request.seed,
 		enable_thinking: pendingAction === "a_solve" && store.protocol.thinking === "high",
 		request_sha256: requestSha256(request.body),
@@ -454,12 +402,15 @@ async function sendAttemptV2(input: {
 			apiKey: options.apiKey,
 			body: request.body,
 			idleTimeoutMs,
+			queueTimeoutMs: store.protocol.inference?.queue_timeout_ms,
+			firstTokenTimeoutMs: store.protocol.inference?.first_token_timeout_ms,
 			totalTimeoutMs,
 			onChunk: (event) => {
 				store.appendStreamRecord(attemptId, event);
 			},
 		});
 	} finally {
+		store.finishStream(attemptId);
 		options.onRequestFinished?.({ questionId: question.id, attemptId, monoMs: performance.now() });
 	}
 	let result: RequestResultEvent;
@@ -473,6 +424,7 @@ async function sendAttemptV2(input: {
 			http_status: streamResult.http_status,
 			duration_ms: streamResult.duration_ms,
 			response: streamResult.completion,
+			thinking_observation: thinkingObservation(streamResult.completion),
 			partial: streamResult.partial,
 			stream_meta: streamResult.meta,
 			...(streamResult.error === undefined ? {} : { error: streamResult.error }),
@@ -485,7 +437,8 @@ async function sendAttemptV2(input: {
 			attempt_id: attemptId,
 			phase: intent.phase,
 			base_phase: intent.base_phase,
-			status: "fatal_error",
+			status: contextRefusal(streamResult.http_status, streamResult.raw_text) ? "http_error" : "fatal_error",
+			stream_meta: streamResult.meta,
 			http_status: streamResult.http_status,
 			duration_ms: streamResult.duration_ms,
 			raw_text: streamResult.raw_text,
@@ -503,6 +456,7 @@ async function sendAttemptV2(input: {
 			http_status: streamResult.http_status,
 			duration_ms: streamResult.duration_ms,
 			response: streamResult.completion,
+			thinking_observation: thinkingObservation(streamResult.completion),
 			partial: true,
 			stream_meta: streamResult.meta,
 			error: streamResult.error,
@@ -525,6 +479,7 @@ async function sendAttemptV2(input: {
 			http_status: streamResult.http_status,
 			duration_ms: streamResult.duration_ms,
 			raw_text: streamResult.raw_text ?? undefined,
+			...(streamResult.retryAfterMs ? { retry_after_ms: streamResult.retryAfterMs } : {}),
 			error: streamResult.error,
 			stream_meta: streamResult.meta,
 			collection_stage: stage,
@@ -558,6 +513,7 @@ export async function runQuestionV2(
 	let aOutcome: RecoveryOutcomeV8 | null = null;
 	let bAttempted = false;
 	let aPartial = false;
+	let retry: RetryPlan | null = null;
 	let terminal: TerminalState | null = null;
 
 	const decision = (input: {
@@ -683,13 +639,19 @@ export async function runQuestionV2(
 			if (existing.intent.base_phase !== pendingAction) {
 				throw new StorageError("Saved v2 event log does not match the deterministic A/B state machine");
 			}
-			if (existing.intent.phase !== existing.intent.base_phase) {
-				throw new StorageError("Saved v2 event log contains a disabled transport retry");
+			if (
+				existing.intent.phase !== (retry ? "t_retry" : pendingAction) ||
+				existing.intent.retry_of !== (retry?.previous.attempt_id ?? null)
+			) {
+				throw new StorageError("Saved v2 event log contains an inconsistent transport retry");
 			}
 			cursor++;
 			attemptsUsed++;
 			attempt = existing;
-			if (attempt.result.status === "fatal_error") {
+			if (
+				attempt.result.status === "fatal_error" &&
+				!contextRefusal(attempt.result.http_status, attempt.result.raw_text)
+			) {
 				throw new TextRunFatalError(
 					`Saved fatal request error (${attempt.result.error ?? "unknown"})`,
 					attempt.result.http_status,
@@ -727,7 +689,9 @@ export async function runQuestionV2(
 				}
 				break;
 			}
+			if (retry?.waitMs) await delay(retry.waitMs);
 			attempt = await sendAttemptV2({
+				retry,
 				question,
 				store,
 				options,
@@ -737,7 +701,10 @@ export async function runQuestionV2(
 				aOutcome,
 			});
 			attemptsUsed++;
-			if (attempt.result.status === "fatal_error") {
+			if (
+				attempt.result.status === "fatal_error" &&
+				!contextRefusal(attempt.result.http_status, attempt.result.raw_text)
+			) {
 				throw new TextRunFatalError(
 					`Provider rejected the request as fatal (${attempt.result.http_status ?? "?"}): ${attempt.result.error ?? ""}`,
 					attempt.result.http_status,
@@ -745,26 +712,36 @@ export async function runQuestionV2(
 			}
 		}
 
+		retry = null;
 		const result = attempt.result;
 		const stageLetter: CollectionStage = pendingAction === "b_submit" ? "B" : "A";
 		const isPartialResponse = result.status === "response" && result.partial === true;
 		if (result.status !== "response") {
+			const context = contextRefusal(result.http_status, result.raw_text);
+			retry = retryPlan(store.protocol, attempt.intent, result);
 			decision({
 				attemptId: attempt.intent.attempt_id,
 				stage: pendingAction === "b_submit" ? "B" : "A",
-				action: "transient_failure",
+				action: context ? "context_limit" : "transient_failure",
 				outcome: result.status,
 				source: null,
-				detail: { error: result.error ?? null, http_status: result.http_status },
+				detail: {
+					error: result.error ?? null,
+					http_status: result.http_status,
+					retry: !!retry,
+					wait_ms: retry?.waitMs ?? null,
+					budget: retry?.budget ?? null,
+				},
 				stageForEvent: stageLetter,
-				recoveryKind: "none",
+				recoveryKind: retry ? "transport_retry" : "none",
 			});
+			if (retry) continue;
 			if (aCompletion === null || aOutcome === null) {
 				terminal = anomalyTerminalV2({
 					questionId: question.id,
 					reason: "request_failed",
 					attempted: attemptsUsed > 0,
-					source: "v2_request_failed_no_response",
+					source: context ? "v2_context_limit" : "v2_request_failed_no_response",
 					stage: "none",
 					attemptsUsed,
 					recoveryKind: "none",
@@ -792,9 +769,9 @@ export async function runQuestionV2(
 		if (pendingAction === "a_solve") {
 			aCompletion = completion;
 			aPartial = isPartialResponse;
-			const analyzeFill =
-				store.protocol.recovery_version === RECOVERY_VERSION_V10 ? analyzeCompletionV10 : analyzeCompletionV11;
-			aOutcome = analyzeFill(question, completion, { partial: isPartialResponse });
+			const analyzeFill = collectorFor(store.protocol);
+			const protocolErrors = isPlainObject(result.stream_meta) ? Number(result.stream_meta.protocol_errors ?? 0) : 0;
+			aOutcome = analyzeFill(question, completion, { partial: isPartialResponse, protocolErrors });
 			decision({
 				attemptId: attempt.intent.attempt_id,
 				stage: "D",
@@ -871,13 +848,15 @@ export async function runQuestionV2(
 		if (!aCompletion || !aOutcome || !phaseBCandidateOf(aOutcome)) {
 			throw new StorageError("v2 Phase B response exists without a D candidate from Phase A");
 		}
-		const bEnvelopeReject = isPartialResponse
-			? "Phase B response is partial/truncated"
-			: completion.finishReason !== "stop"
-				? `Phase B finish_reason is ${completion.finishReason}`
-				: (completion.reasoningContent ?? "").trim().length > 0
-					? "Phase B response contains extra thinking content"
-					: null;
+		const bEnvelopeReject = completion.toolCalls.length
+			? "unexpected Phase B tool call"
+			: isPartialResponse
+				? "Phase B response is partial/truncated"
+				: completion.finishReason !== "stop"
+					? `Phase B finish_reason is ${completion.finishReason}`
+					: thinkingObservation(completion) === "reasoning"
+						? "Phase B response contains extra thinking content"
+						: null;
 		if (bEnvelopeReject !== null) {
 			decision({
 				attemptId: attempt.intent.attempt_id,
@@ -889,7 +868,7 @@ export async function runQuestionV2(
 					detail: bEnvelopeReject,
 					finish_reason: completion.finishReason,
 					partial: isPartialResponse,
-					has_reasoning: (completion.reasoningContent ?? "").trim().length > 0,
+					has_reasoning: thinkingObservation(completion) === "reasoning",
 				},
 				stageForEvent: "B",
 				recoveryKind: "constrained_submit",
@@ -941,7 +920,8 @@ export async function runQuestionV2(
 			recoveryKind: "constrained_submit",
 		});
 		if (parsedB.kind === "prediction") {
-			const verified = verifyPhaseBSubmission({
+			const verify = store.protocol.inference ? verifyTranscription : verifyPhaseBSubmission;
+			const verified = verify({
 				question,
 				phaseA: aCompletion,
 				dOutcome: aOutcome,

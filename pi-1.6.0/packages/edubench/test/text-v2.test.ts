@@ -737,7 +737,7 @@ describe("text-recover-v9 fill revalidation and terminal independent value extra
 		);
 		expect(messages[0]?.content).not.toMatch(/JSON|FINAL_ANSWER|submit_answer|最后一行/);
 		expect(PROMPT_VERSION_V2).toBe("text-free-v3");
-		expect(RECOVERY_VERSION_V2).toBe("text-recover-v11");
+		expect(RECOVERY_VERSION_V2).toBe("text-recover-v15");
 	});
 });
 
@@ -1630,7 +1630,7 @@ describe("text-run-v3 protocol isolation, runner, sealing and receipt", () => {
 			protocol_version: "text-predictions-v1",
 			run_protocol_version: "text-run-v3",
 			prompt_version: "text-free-v3",
-			recovery_version: "text-recover-v11",
+			recovery_version: "text-recover-v15",
 			collection_protocol: "text-collect-v2",
 			event_version: "text-stream-v1",
 			phase_b_enabled: true,
@@ -1667,7 +1667,7 @@ describe("text-run-v3 protocol isolation, runner, sealing and receipt", () => {
 			codeCommit: null,
 			collectionProtocol: "text-collect-v2",
 		});
-		expect(defaultMode).toMatchObject({ phase_b_enabled: true, phase_b_mode: "shadow", phase_b_max_tokens: 64 });
+		expect(defaultMode).toMatchObject({ phase_b_enabled: true, phase_b_mode: "active", phase_b_max_tokens: 64 });
 	});
 
 	test("v2 streaming runner accepts D, records stages/recovery_kind, seals with v2 receipt and detects tamper", async () => {
@@ -1993,7 +1993,7 @@ describe("v2 Phase A -> B -> V runner, disabled/truncated paths and partial time
 		expect(fixture.store.events.some((e) => e.type === "recovery_decision" && e.stage === "R3")).toBe(false);
 	});
 
-	test("partial stream missing DONE cannot lock a valid Phase A answer even when a final marker arrived", async () => {
+	test("missing DONE retains partial provenance while a complete visible final array can be recovered", async () => {
 		const server = await startSseReplyServer({
 			reply: () => sseBody({ content: 'FINAL_ANSWER: ["B"]', includeDone: false }),
 		});
@@ -2005,9 +2005,10 @@ describe("v2 Phase A -> B -> V runner, disabled/truncated paths and partial time
 			concurrency: 1,
 		});
 		expect(terminal).toMatchObject({
-			outcome: "anomaly",
-			anomaly_reason: "request_failed",
-			source: "v2_stream_partial_interrupted",
+			outcome: "valid",
+			anomaly_reason: null,
+			prediction: ["B"],
+			source: "v12_closed_interrupted",
 			attempts_used: 1,
 			stage: "D",
 		});
@@ -2017,7 +2018,7 @@ describe("v2 Phase A -> B -> V runner, disabled/truncated paths and partial time
 		const decision = fixture.store.events.find((e) => e.type === "recovery_decision" && e.stage === "D") as
 			| { detail?: { partial?: boolean; status?: string } }
 			| undefined;
-		expect(decision?.detail).toMatchObject({ partial: true, status: "truncated" });
+		expect(decision?.detail).toMatchObject({ partial: true, status: "valid" });
 	});
 
 	test("shadow Phase B sends the transcription request but never changes the D anomaly terminal", async () => {
@@ -2321,7 +2322,8 @@ describe("v2 Phase A -> B -> V runner, disabled/truncated paths and partial time
 			partial: true,
 			stream_meta: { recovered_from_stream: true },
 		});
-		expect(result?.response?.content).toBe('FINAL_ANSWER: ["B"]');
+		// A conflicting derived token must never override the raw "ok" SSE frame.
+		expect(result?.response?.content).toBe("ok");
 		expect(result?.response?.raw).toMatchObject({ _stream: { recovered_from_stream: true } });
 		expect(
 			reopened.events.some(
@@ -2342,7 +2344,7 @@ describe("v2 Phase A -> B -> V runner, disabled/truncated paths and partial time
 		expect(reopened.events.filter((e) => e.type === "request_intent")).toHaveLength(1);
 	});
 
-	test("resume marks an unresolved intent without fragments interrupted and does not resend", async () => {
+	test("resume marks an empty unresolved intent interrupted and allows a bounded, recorded transport retry", async () => {
 		const q = makeRecoveryQuestion("single");
 		const fixture = await makeV2Run({ questions: [q], baseUrl: "http://127.0.0.1:9/v1" });
 		const seed = deriveSeed(q.id);
@@ -2371,9 +2373,7 @@ describe("v2 Phase A -> B -> V runner, disabled/truncated paths and partial time
 		await fixture.store.flush();
 		const reopened = await RunStore.open(fixture.runDir, { repairTail: true });
 		const server = await startSseReplyServer({
-			reply: () => {
-				throw new Error("resume must not resend an unresolved intent");
-			},
+			reply: () => sseBody({ content: "最终答案：C。" }),
 		});
 		const terminal = await runQuestionV2(q, reopened, {
 			baseUrl: server.baseUrl,
@@ -2381,12 +2381,14 @@ describe("v2 Phase A -> B -> V runner, disabled/truncated paths and partial time
 			concurrency: 1,
 		});
 		expect(terminal).toMatchObject({
-			outcome: "anomaly",
-			anomaly_reason: "request_failed",
-			source: "v2_request_failed_no_response",
-			attempts_used: 1,
+			outcome: "valid",
+			prediction: ["C"],
+			attempts_used: 2,
 		});
-		expect(server.requests).toHaveLength(0);
+		expect(server.requests).toHaveLength(1);
+		expect(
+			reopened.events.some((e) => e.type === "request_intent" && e.phase === "t_retry" && e.retry_of === attemptId),
+		).toBe(true);
 		expect(
 			reopened.events.some(
 				(e) =>
@@ -2477,7 +2479,7 @@ describe("v2 CLI flag wiring and E2 cross-protocol comparison", () => {
 		expect(protocol).toMatchObject({
 			run_protocol_version: "text-run-v3",
 			prompt_version: "text-free-v3",
-			recovery_version: "text-recover-v11",
+			recovery_version: "text-recover-v15",
 			collection_protocol: "text-collect-v2",
 			event_version: "text-stream-v1",
 			phase_b_enabled: false,
@@ -2485,9 +2487,16 @@ describe("v2 CLI flag wiring and E2 cross-protocol comparison", () => {
 			idle_timeout_ms: 1000,
 		});
 		const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-		const implicitResume = await runTextCommand("text-run", ["--no-shuffle", "--resume", runDir]);
+		expect(await runTextCommand("text-run", ["--no-shuffle", "--resume", runDir])).toBe(0);
+		const implicitResume = await runTextCommand("text-run", [
+			"--no-shuffle",
+			"--resume",
+			runDir,
+			"--collection-protocol",
+			"text-collect-v1",
+		]);
 		const implicitResumeError = errorSpy.mock.calls.flat().map(String).join("\n");
-		expect(implicitResume, "v2 resume without explicit protocol must be rejected").toBe(1);
+		expect(implicitResume, "v2 resume with explicit v1 must be rejected").toBe(1);
 		expect(implicitResumeError).toMatch(
 			/--collection-protocol does not match the saved run protocol.*saved=text-collect-v2.*requested=text-collect-v1/u,
 		);
@@ -2617,7 +2626,7 @@ describe("v2 CLI flag wiring and E2 cross-protocol comparison", () => {
 			base_prompt_version: "text-prompt-v3",
 			target_prompt_version: "text-free-v3",
 			base_recovery_version: "text-recover-v7",
-			target_recovery_version: "text-recover-v11",
+			target_recovery_version: "text-recover-v15",
 			cross_protocol_identity: true,
 		});
 		expect(comparison.common_size).toBe(2);
@@ -2738,6 +2747,8 @@ describe("v2 CLI flag wiring and E2 cross-protocol comparison", () => {
 			"--output-dir",
 			outputDir,
 			"--no-reinference",
+			"--collection-protocol",
+			"text-collect-v1",
 		]);
 		expect(code).toBe(0);
 		expect(server.requests).toHaveLength(1);

@@ -168,6 +168,8 @@ export type StreamStopReason =
 	| "done"
 	| "finish_eof"
 	| "eof_no_done"
+	| "queue_timeout"
+	| "first_token_timeout"
 	| "idle_timeout"
 	| "total_timeout"
 	| "transport_error"
@@ -178,6 +180,9 @@ export type StreamStopReason =
 
 export type StreamMeta = {
 	readonly ttft_ms: number | null;
+	readonly response_headers_ms: number | null;
+	readonly queue_timeout_ms: number;
+	readonly first_token_timeout_ms: number;
 	readonly duration_ms: number;
 	readonly raw_chunk_count: number;
 	readonly sse_data_count: number;
@@ -216,6 +221,8 @@ export type StreamingCallInput = {
 	readonly baseUrl: string;
 	readonly apiKey: string | null;
 	readonly body: CompletionRequestBody;
+	readonly queueTimeoutMs?: number;
+	readonly firstTokenTimeoutMs?: number;
 	readonly idleTimeoutMs: number;
 	readonly totalTimeoutMs: number;
 	readonly onChunk?: (event: StreamChunkEvent) => void;
@@ -242,6 +249,7 @@ export type StreamingCallResult =
 			readonly partial: boolean;
 			readonly meta: StreamMeta;
 			readonly raw_sse: string;
+			readonly retryAfterMs?: number;
 	  }
 	| {
 			readonly status: "fatal_error";
@@ -260,18 +268,19 @@ type ToolCallAccumulator = {
 	arguments: string;
 };
 
-/**
- * Sends one streaming chat-completions request, decodes SSE incrementally (including split UTF-8
- * and multi-line/split-frame data), and keeps partial text on interruption. Idle timeout resets
- * only on valid token deltas; total timeout is an independent wall-clock bound.
- */
-export async function callCompletionStream(input: StreamingCallInput): Promise<StreamingCallResult> {
-	const started = performance.now();
-	const controller = new AbortController();
-	let disposed = false;
-	let idleTimer: ReturnType<typeof setTimeout> | null = null;
-	let totalTimer: ReturnType<typeof setTimeout> | null = null;
-	let abortReason: "idle_timeout" | "total_timeout" | null = null;
+type DecoderOptions = {
+	readonly model: string;
+	readonly idleTimeoutMs: number;
+	readonly queueTimeoutMs?: number;
+	readonly firstTokenTimeoutMs?: number;
+	readonly totalTimeoutMs: number;
+};
+
+/** Shared live/replay SSE decoder. A complete raw frame is authoritative even if its derived events were never saved. */
+function createStreamDecoder(input: DecoderOptions, emit: (event: StreamChunkEvent) => void, onToken: () => void) {
+	let headersAt: number | null = null;
+	let elapsed = 0;
+	const nowMs = () => elapsed;
 	let rawChunkCount = 0;
 	let sseDataCount = 0;
 	let tokenEvents = 0;
@@ -292,49 +301,17 @@ export async function callCompletionStream(input: StreamingCallInput): Promise<S
 	let firstTokenAt: number | null = null;
 	let lastTokenAt: number | null = null;
 	let maxTokenGapMs: number | null = null;
-	let transportError: string | null = null;
 	let protocolError: string | null = null;
-	let persistenceError: string | null = null;
 	let rawSse = "";
 	const toolCalls = new Map<number, ToolCallAccumulator>();
 
-	const cleanup = (): void => {
-		disposed = true;
-		if (idleTimer !== null) clearTimeout(idleTimer);
-		if (totalTimer !== null) clearTimeout(totalTimer);
-		idleTimer = null;
-		totalTimer = null;
-	};
-	const armIdle = (): void => {
-		if (disposed) return;
-		if (idleTimer !== null) clearTimeout(idleTimer);
-		idleTimer = setTimeout(() => {
-			if (abortReason === null) abortReason = "idle_timeout";
-			controller.abort();
-		}, input.idleTimeoutMs);
-	};
-	totalTimer = setTimeout(() => {
-		if (abortReason === null) abortReason = "total_timeout";
-		controller.abort();
-	}, input.totalTimeoutMs);
-	armIdle();
-	const nowMs = (): number => Math.round(performance.now() - started);
-	const emit = (event: StreamChunkEvent): void => {
-		try {
-			input.onChunk?.(event);
-		} catch (error) {
-			// Persistence callbacks are a hard failure: never silently lose saved stream fragments.
-			persistenceError = error instanceof Error ? error.message : String(error);
-			controller.abort();
-		}
-	};
 	const recordToken = (
 		channel: "reasoning_content" | "content" | "tool_calls",
 		delta: string,
 		index: number | null,
 	): void => {
-		const at = performance.now();
-		const atMs = Math.round(at - started);
+		const at = nowMs();
+		const atMs = at;
 		if (firstTokenAt === null) firstTokenAt = at;
 		if (lastTokenAt !== null) {
 			const gap = Math.round(at - lastTokenAt);
@@ -342,12 +319,15 @@ export async function callCompletionStream(input: StreamingCallInput): Promise<S
 		}
 		lastTokenAt = at;
 		tokenEvents++;
-		armIdle();
+		onToken();
 		emit({ kind: "token", channel, delta, index, at_ms: atMs });
 	};
 	const meta = (stopReason: StreamStopReason, durationMs: number): StreamMeta => ({
-		ttft_ms: firstTokenAt === null ? null : Math.round(firstTokenAt - started),
+		ttft_ms: firstTokenAt,
 		duration_ms: durationMs,
+		response_headers_ms: headersAt,
+		queue_timeout_ms: input.queueTimeoutMs ?? input.totalTimeoutMs,
+		first_token_timeout_ms: input.firstTokenTimeoutMs ?? input.totalTimeoutMs,
 		raw_chunk_count: rawChunkCount,
 		sse_data_count: sseDataCount,
 		token_events: tokenEvents,
@@ -360,11 +340,11 @@ export async function callCompletionStream(input: StreamingCallInput): Promise<S
 		timings_present: timingsPresent,
 		idle_timeout_ms: input.idleTimeoutMs,
 		total_timeout_ms: input.totalTimeoutMs,
-		idle_timed_out: abortReason === "idle_timeout",
-		total_timed_out: abortReason === "total_timeout",
+		idle_timed_out: stopReason === "idle_timeout",
+		total_timed_out: stopReason === "total_timeout",
 		protocol_errors: protocolErrors,
 		max_token_gap_ms: maxTokenGapMs,
-		last_token_at_ms: lastTokenAt === null ? null : Math.round(lastTokenAt - started),
+		last_token_at_ms: lastTokenAt,
 		stop_reason: stopReason,
 	});
 	const assembledToolCalls = (): unknown[] =>
@@ -390,10 +370,10 @@ export async function callCompletionStream(input: StreamingCallInput): Promise<S
 			usage,
 			systemFingerprint,
 			raw: {
-				id: responseId ?? "chatcmpl-stream",
+				id: responseId,
 				object: "chat.completion",
-				created: created ?? 0,
-				model: model ?? input.body.model,
+				created,
+				model,
 				system_fingerprint: systemFingerprint,
 				usage,
 				timings: timingsValue,
@@ -432,7 +412,13 @@ export async function callCompletionStream(input: StreamingCallInput): Promise<S
 				dataLines.push(data);
 			}
 		}
-		if (dataLines.length === 0) return;
+		if (dataLines.length === 0) {
+			if (block.split(/\r?\n/u).some((line) => line.trim() && !/^(?::|event:|id:|retry:)/u.test(line))) {
+				protocolErrors++;
+				protocolError = "unrecognized SSE block";
+			}
+			return;
+		}
 		const data = dataLines.join("\n");
 		if (data.trim() === "[DONE]") {
 			doneSeen = true;
@@ -454,6 +440,13 @@ export async function callCompletionStream(input: StreamingCallInput): Promise<S
 			protocolError = "SSE data is not a JSON object";
 			return;
 		}
+		if (
+			(typeof payload.id === "string" && responseId && payload.id !== responseId) ||
+			(typeof payload.model === "string" && model && payload.model !== model)
+		) {
+			protocolErrors++;
+			protocolError = "stream response identity changed";
+		}
 		if (typeof payload.system_fingerprint === "string") systemFingerprint = payload.system_fingerprint;
 		if (typeof payload.model === "string") model = payload.model;
 		if (typeof payload.id === "string") responseId = payload.id;
@@ -464,21 +457,61 @@ export async function callCompletionStream(input: StreamingCallInput): Promise<S
 			emit({ kind: "usage", usage: payload.usage, at_ms: nowMs() });
 		}
 		if (payload.timings !== undefined && payload.timings !== null) {
-			// llama.cpp streams timings on the final chunk instead of OpenAI usage; this is known
-			// terminal accounting metadata, so the stream is not marked partial merely for lacking usage.
+			// Accounting is optional and independent of the completion envelope.
 			timingsPresent = true;
 			timingsValue = payload.timings;
 		}
+		if (payload.error !== undefined && payload.error !== null) {
+			protocolErrors++;
+			protocolError = "provider error in SSE";
+			return;
+		}
 		const choices = payload.choices;
+		if (choices !== undefined && !Array.isArray(choices)) {
+			protocolErrors++;
+			protocolError = "invalid choices envelope";
+			return;
+		}
 		if (!Array.isArray(choices) || choices.length === 0) return;
 		const choice = choices[0];
-		if (!isPlainObject(choice)) return;
+		if (!isPlainObject(choice) || choices.length !== 1 || (choice.index !== undefined && choice.index !== 0)) {
+			protocolErrors++;
+			protocolError = "invalid or ambiguous choice in SSE";
+			return;
+		}
+		const deltaFields = isPlainObject(choice.delta)
+			? choice.delta
+			: isPlainObject(choice.message)
+				? choice.message
+				: null;
+		if (
+			finishSeen &&
+			(choice.finish_reason ||
+				deltaFields?.content ||
+				deltaFields?.reasoning ||
+				deltaFields?.reasoning_content ||
+				deltaFields?.tool_calls)
+		) {
+			protocolErrors++;
+			protocolError = "data after finish_reason";
+			return;
+		}
+		if (
+			deltaFields &&
+			["content", "reasoning", "reasoning_content"].some(
+				(k) => deltaFields[k] != null && typeof deltaFields[k] !== "string",
+			)
+		) {
+			protocolErrors++;
+			protocolError = "unsupported delta content";
+			return;
+		}
 		if (typeof choice.finish_reason === "string" && choice.finish_reason.length > 0) {
 			finishSeen = true;
 			finishReason = choice.finish_reason;
 			emit({ kind: "finish", finish_reason: choice.finish_reason, at_ms: nowMs() });
 		}
-		const delta = isPlainObject(choice.delta) ? choice.delta : isPlainObject(choice.message) ? choice.message : null;
+		const delta = deltaFields;
 		if (!delta) return;
 		const reasoningDelta =
 			typeof delta.reasoning_content === "string"
@@ -499,8 +532,8 @@ export async function callCompletionStream(input: StreamingCallInput): Promise<S
 				if (!isPlainObject(rawCall)) continue;
 				const index =
 					typeof rawCall.index === "number" && Number.isInteger(rawCall.index) ? rawCall.index : arrayIndex;
-				const state = ensureToolState(index);
 				const stateExisted = toolCalls.has(index);
+				const state = ensureToolState(index);
 				let toolActivity = !stateExisted;
 				if (typeof rawCall.id === "string" && rawCall.id.length > 0) {
 					state.id = rawCall.id;
@@ -550,12 +583,122 @@ export async function callCompletionStream(input: StreamingCallInput): Promise<S
 		}
 	};
 	let sseBuffer = "";
-	const headers: Record<string, string> = {
-		"content-type": "application/json",
-		accept: "text/event-stream",
+
+	return {
+		headers(at: number) {
+			headersAt = at;
+		},
+		push(text: string, at: number) {
+			elapsed = at;
+			rawChunkCount++;
+			rawSse += text;
+			sseBuffer += text;
+			emit({ kind: "sse_chunk", text, at_ms: at });
+			drainSse(false);
+		},
+		eof() {
+			drainSse(true);
+		},
+		get done() {
+			return doneSeen;
+		},
+		get raw() {
+			return rawSse;
+		},
+		meta,
+		finish(duration: number, interruption?: StreamStopReason) {
+			const reason = interruption ?? (doneSeen ? "done" : finishSeen ? "finish_eof" : "eof_no_done");
+			if (!doneSeen && sseBuffer.trim().length > 0) {
+				protocolErrors++;
+				protocolError = "unfinished SSE frame";
+			}
+			const partial = !finishSeen || !doneSeen || protocolErrors > 0 || !!interruption;
+			const completion = buildCompletion(reason, duration);
+			return { completion, partial, meta: meta(reason, duration), error: protocolError };
+		},
 	};
+}
+
+/** Replay raw SSE without a provider call. Never promote a derived token log over its source. */
+export function replayStream(input: DecoderOptions, records: readonly unknown[]) {
+	const decoder = createStreamDecoder(
+		input,
+		() => {},
+		() => {},
+	);
+	let at = 0;
+	const chunks = records
+		.map((entry) => (isPlainObject(entry) && isPlainObject(entry.record) ? entry.record : entry))
+		.filter(isPlainObject);
+	const raw = chunks.some((chunk) => chunk.kind === "sse_chunk");
+	for (const record of chunks) {
+		if (typeof record.at_ms === "number") at = Math.max(at, record.at_ms);
+		if (raw) {
+			if (record.kind === "sse_chunk" && typeof record.text === "string" && !decoder.done)
+				decoder.push(record.text, at);
+			continue;
+		}
+		// Legacy semantic-only files lack the wire envelope. Require both finish and done, in order.
+		if (
+			record.kind === "token" &&
+			typeof record.delta === "string" &&
+			(record.channel === "content" || record.channel === "reasoning_content")
+		) {
+			decoder.push(`data: ${JSON.stringify({ choices: [{ delta: { [record.channel]: record.delta } }] })}\n\n`, at);
+		} else if (record.kind === "finish" && typeof record.finish_reason === "string") {
+			decoder.push(
+				`data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: record.finish_reason }] })}\n\n`,
+				at,
+			);
+		} else if (record.kind === "usage") {
+			decoder.push(`data: ${JSON.stringify({ usage: record.usage })}\n\n`, at);
+		} else if (record.kind === "done") decoder.push("data: [DONE]\n\n", at);
+		else decoder.push("data: invalid\n\n", at);
+	}
+	if (!records.length) return null;
+	const decoded = decoder.finish(at);
+	if (!decoded.completion || (!decoded.meta.token_events && !decoded.meta.finish_reason)) return null;
+	const meta = { ...decoded.meta, recovered_from_stream: true, stream_records: records.length, raw_frames: raw };
+	const data = decoded.completion.raw;
+	const completion = { ...decoded.completion, raw: { ...(isPlainObject(data) ? data : {}), _stream: meta } };
+	return { completion, partial: decoded.partial, meta };
+}
+
+/** One physical request. Headers bound connection/queue wait; only real deltas arm the generation idle timer. */
+export async function callCompletionStream(input: StreamingCallInput): Promise<StreamingCallResult> {
+	const started = performance.now();
+	const elapsed = () => Math.round(performance.now() - started);
+	const controller = new AbortController();
+	let deadline: ReturnType<typeof setTimeout> | undefined;
+	let timeout: StreamStopReason | undefined;
+	let diskError: string | null = null;
+	const abort = (reason: StreamStopReason) => {
+		if (controller.signal.aborted) return;
+		timeout = reason;
+		controller.abort();
+	};
+	const arm = (reason: StreamStopReason, ms: number) => {
+		clearTimeout(deadline);
+		deadline = setTimeout(() => abort(reason), ms);
+	};
+	const total = setTimeout(() => abort("total_timeout"), input.totalTimeoutMs);
+	arm("queue_timeout", input.queueTimeoutMs ?? input.totalTimeoutMs);
+	const decoder = createStreamDecoder(
+		{ ...input, model: input.body.model },
+		(event) => {
+			try {
+				input.onChunk?.(event);
+			} catch (error) {
+				diskError = error instanceof Error ? error.message : String(error);
+				controller.abort();
+				throw error;
+			}
+		},
+		() => arm("idle_timeout", input.idleTimeoutMs),
+	);
+	const headers: Record<string, string> = { "content-type": "application/json", accept: "text/event-stream" };
 	if (input.apiKey) headers.authorization = `Bearer ${input.apiKey}`;
-	let response: Response;
+	let response: Response | undefined;
 	try {
 		response = await fetch(completionUrl(input.baseUrl), {
 			method: "POST",
@@ -564,183 +707,102 @@ export async function callCompletionStream(input: StreamingCallInput): Promise<S
 			redirect: "manual",
 			signal: controller.signal,
 		});
-	} catch (error) {
-		const duration = Math.round(performance.now() - started);
-		const message = error instanceof Error ? error.message : String(error);
-		const stopReason: StreamStopReason =
-			abortReason === "idle_timeout"
-				? "idle_timeout"
-				: abortReason === "total_timeout"
-					? "total_timeout"
-					: "transport_error";
-		const text =
-			stopReason === "idle_timeout"
-				? `idle timeout after ${input.idleTimeoutMs} ms`
-				: stopReason === "total_timeout"
-					? `total timeout after ${input.totalTimeoutMs} ms`
-					: `transport error: ${message}`;
-		cleanup();
-		return {
-			status: "transient_error",
-			http_status: null,
-			duration_ms: duration,
-			raw_text: null,
-			error: text,
-			completion: null,
-			partial: false,
-			meta: meta(stopReason, duration),
-			raw_sse: "",
-		};
-	}
-	if (response.status !== 200) {
-		let rawText: string | null = null;
-		try {
-			rawText = await response.text();
-		} catch (error) {
-			rawText = null;
-			transportError = error instanceof Error ? error.message : String(error);
+		decoder.headers(elapsed());
+		arm("first_token_timeout", input.firstTokenTimeoutMs ?? input.totalTimeoutMs);
+		if (response.status !== 200) {
+			const status = response.status;
+			const raw = await response.text().catch(() => null);
+			const duration_ms = elapsed();
+			const error = `HTTP ${status}${raw === null ? " (response body unreadable)" : ""}`;
+			const base = { http_status: status, duration_ms, error, raw_sse: raw ?? "" };
+			if (status === 408 || status === 429 || status >= 500) {
+				const retryAfter = response.headers.get("retry-after");
+				const wait =
+					retryAfter === null
+						? 0
+						: /^\d+$/u.test(retryAfter)
+							? Number(retryAfter) * 1000
+							: Date.parse(retryAfter) - Date.now();
+				return {
+					...(Number.isFinite(wait) && wait > 0 ? { retryAfterMs: Math.min(wait, 60000) } : {}),
+					...base,
+					status: "transient_error",
+					raw_text: raw,
+					completion: null,
+					partial: false,
+					meta: decoder.meta("http_error", duration_ms),
+				};
+			}
+			return { ...base, status: "fatal_error", raw_text: raw ?? "", meta: decoder.meta("fatal_error", duration_ms) };
 		}
-		const duration = Math.round(performance.now() - started);
-		const transient = response.status === 408 || response.status === 429 || response.status >= 500;
-		const timeout = abortReason !== null;
-		const stopReason: StreamStopReason = timeout
-			? abortReason === "idle_timeout"
-				? "idle_timeout"
-				: "total_timeout"
-			: transient
-				? "transport_error"
-				: "http_error";
-		cleanup();
-		if (transient || timeout) {
+		if (!response.body) throw new Error("no streaming response body");
+		const reader = response.body.getReader();
+		const utf8 = new TextDecoder("utf-8");
+		while (!decoder.done) {
+			const chunk = await reader.read();
+			const text = utf8.decode(chunk.value, { stream: !chunk.done });
+			if (text) decoder.push(text, elapsed());
+			if (chunk.done) {
+				decoder.eof();
+				break;
+			}
+		}
+		if (decoder.done) await reader.cancel().catch(() => {});
+		const duration_ms = elapsed();
+		const { completion, partial, meta, error } = decoder.finish(duration_ms);
+		if (!completion || (!meta.token_events && (!meta.finish_reason || meta.protocol_errors))) {
 			return {
 				status: "transient_error",
-				http_status: response.status,
-				duration_ms: duration,
-				raw_text: rawText,
-				error: `HTTP ${response.status}${transportError ? " (response body unreadable)" : ""}`,
+				http_status: 200,
+				duration_ms,
+				raw_sse: decoder.raw,
+				raw_text: decoder.raw,
+				error: error ?? "no usable SSE frames",
 				completion: null,
 				partial: false,
-				meta: meta(stopReason, duration),
-				raw_sse: rawText ?? "",
+				meta: decoder.meta("protocol_error", duration_ms),
 			};
 		}
 		return {
-			status: "fatal_error",
-			http_status: response.status,
-			duration_ms: duration,
-			raw_text: rawText ?? "",
-			error: `HTTP ${response.status}`,
-			meta: meta("fatal_error", duration),
-			raw_sse: rawText ?? "",
+			status: "response",
+			http_status: 200,
+			duration_ms,
+			completion,
+			partial,
+			meta,
+			raw_sse: decoder.raw,
+			...(error ? { error } : {}),
 		};
-	}
-	let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
-	try {
-		if (!response.body) {
-			protocolErrors++;
-			protocolError = "response has no streaming body";
-		} else {
-			reader = response.body.getReader();
-			const decoder = new TextDecoder("utf-8", { fatal: false });
-			while (!stopReading) {
-				const read = await reader.read();
-				if (read.done) {
-					const tail = decoder.decode();
-					if (tail.length > 0) {
-						rawChunkCount++;
-						rawSse += tail;
-						sseBuffer += tail;
-						emit({ kind: "sse_chunk", text: tail, at_ms: nowMs() });
-					}
-					drainSse(true);
-					break;
-				}
-				const decoded = decoder.decode(read.value, { stream: true });
-				if (decoded.length === 0) continue;
-				rawChunkCount++;
-				rawSse += decoded;
-				sseBuffer += decoded;
-				emit({ kind: "sse_chunk", text: decoded, at_ms: nowMs() });
-				drainSse(false);
-			}
-			if (reader && stopReading) {
-				try {
-					await reader.cancel();
-				} catch {
-					// The server may have already closed the connection after [DONE].
-				}
-			}
-		}
 	} catch (error) {
-		transportError = error instanceof Error ? error.message : String(error);
-	}
-	cleanup();
-	const duration = Math.round(performance.now() - started);
-	if (persistenceError !== null) {
-		return {
-			status: "fatal_error",
-			http_status: response.status,
-			duration_ms: duration,
-			raw_text: rawSse,
-			error: `stream persistence failed: ${persistenceError}`,
-			meta: meta("persistence_error", duration),
-			raw_sse: rawSse,
-		};
-	}
-	const timedOut = abortReason !== null;
-	if (timedOut || transportError !== null) {
-		const stopReason: StreamStopReason = timedOut
-			? abortReason === "idle_timeout"
-				? "idle_timeout"
-				: "total_timeout"
-			: "transport_error";
-		const errorText = timedOut
-			? abortReason === "idle_timeout"
-				? `idle timeout after ${input.idleTimeoutMs} ms`
-				: `total timeout after ${input.totalTimeoutMs} ms`
-			: `stream read error: ${transportError}`;
-		const completion = buildCompletion(stopReason, duration);
+		const duration_ms = elapsed();
+		if (diskError !== null) {
+			return {
+				status: "fatal_error",
+				http_status: 200,
+				duration_ms,
+				raw_sse: decoder.raw,
+				raw_text: decoder.raw,
+				error: `stream persistence failed: ${diskError}`,
+				meta: decoder.meta("persistence_error", duration_ms),
+			};
+		}
+		const cause = timeout ?? "transport_error";
+		const { completion, meta } = decoder.finish(duration_ms, cause);
 		return {
 			status: "transient_error",
-			http_status: response.status,
-			duration_ms: duration,
-			raw_text: rawSse,
-			error: errorText,
+			http_status: response?.status ?? null,
+			duration_ms,
+			raw_sse: decoder.raw,
+			raw_text: decoder.raw || null,
+			error: timeout
+				? `${String(timeout).replaceAll("_", " ")} after ${duration_ms} ms`
+				: `stream transport error: ${error instanceof Error ? error.message : String(error)}`,
 			completion,
 			partial: completion !== null,
-			meta: meta(stopReason, duration),
-			raw_sse: rawSse,
+			meta,
 		};
+	} finally {
+		clearTimeout(deadline);
+		clearTimeout(total);
 	}
-	if (protocolErrors > 0 && tokenEvents === 0) {
-		const completion = buildCompletion("protocol_error", duration);
-		cleanup();
-		return {
-			status: "transient_error",
-			http_status: response.status,
-			duration_ms: duration,
-			raw_text: rawSse,
-			error: protocolError ?? "bad streaming response",
-			completion,
-			partial: completion !== null,
-			meta: meta("protocol_error", duration),
-			raw_sse: rawSse,
-		};
-	}
-	const missingDone = !doneSeen;
-	const missingFinish = !finishSeen;
-	const missingTerminalAccounting = !usagePresent && !timingsPresent;
-	const partial = missingDone || missingFinish || missingTerminalAccounting || protocolErrors > 0;
-	const stopReason: StreamStopReason = doneSeen ? "done" : finishSeen ? "finish_eof" : "eof_no_done";
-	const completion = buildCompletion(stopReason, duration) as ParsedCompletion;
-	return {
-		status: "response",
-		http_status: response.status,
-		duration_ms: duration,
-		completion,
-		partial,
-		meta: meta(stopReason, duration),
-		raw_sse: rawSse,
-		...(protocolError !== null ? { error: protocolError } : {}),
-	};
 }

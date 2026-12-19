@@ -3,8 +3,8 @@
   "kind": "qwen35-family-presets-v1",
   "description": "General multi-size presets for evaluating the Qwen3.5 family (0.8B/2B/4B/9B/27B) with the text-only blind evaluation framework, plus non-thinking model compatibility notes. All GPU/VRAM numbers are planning estimates only: verify against real /props, nvidia-smi and the first preflight/dev run on your own host.",
   "frozen_reference": {
-    "v1_default": {
-      "summary": "Legacy v1 text protocol (default when --collection-protocol is omitted or text-collect-v1)",
+    "v1_legacy": {
+      "summary": "Legacy v1 text protocol (--collection-protocol text-collect-v1)",
       "protocol_version": "text-predictions-v1",
       "run_protocol_version": "text-run-v2",
       "prompt_version": "text-prompt-v3",
@@ -12,16 +12,17 @@
       "fill_rule": "fill-width-trim-v1",
       "math_mode": "off"
     },
-    "v2_opt_in": {
-      "summary": "v2 streaming collection protocol (explicit opt-in via --collection-protocol text-collect-v2); never mix v1 and v2 within one run or comparison",
+    "v2_default": {
+      "summary": "Default streaming collection. Keep runs and recovery versions distinct.",
       "collection_protocol": "text-collect-v2",
       "protocol_version": "text-predictions-v1",
       "run_protocol_version": "text-run-v3",
       "prompt_version": "text-free-v3",
-      "recovery_version": "text-recover-v11",
+      "recovery_version": "text-recover-v15",
       "event_version": "text-stream-v1",
-      "phase_b_default_mode": "shadow",
+      "phase_b_default_mode": "active",
       "phase_b_allowed_modes": [
+        "active",
         "shadow",
         "off"
       ],
@@ -29,7 +30,7 @@
       "fill_rule": "fill-width-trim-v1",
       "math_mode": "off"
     },
-    "note": "The framework versions above are read from the repository; this preset file never contains model weights or answer keys. v1 and v2 identifiers are deliberately distinct: use --collection-protocol text-collect-v2 to select text-run-v3/text-free-v3/text-recover-v11/text-stream-v1, or omit it (text-collect-v1) for the legacy v1 path. text-recover-v10 remains read-only compatible for historical E2/E3 sealed runs; new v2 runs use v11."
+    "note": "New runs default to text-collect-v2 and use v15. Read historical v10/v11/v12/v13/v14 seals with their recorded protocol. Never mix versions within a run."
   },
   "defaults": {
     "backend": {
@@ -66,7 +67,7 @@
       "48",
       "80"
     ],
-    "note": "ctx_per_slot must satisfy n_ctx >= max_tokens + 4096 (the formal-test client hard check). With max_tokens=12288 the minimum per-slot context is 16384. The same budget is used for Off and High so the only controlled variable is chat_template_kwargs.enable_thinking. threads_default=16 is the frozen 4090 D shape measured in E3 (commit 337a86145acb); see deployment_recommendations.rtx_4090_d_24gb for the measured default-chain gains and latency trade-off. Override with --threads only as a deliberate controlled change."
+    "note": "These are planning values. Streaming v2 measures prompt cost near the context limit. Evaluate concurrency on blind Dev for each model and mode. The 4090 D settings below are historical measurements."
   },
   "deployment_recommendations": {
     "rtx_4090_d_24gb": {
@@ -566,8 +567,8 @@
       "server_start_timeout_ms": 240000,
       "default_profile": "24",
       "sampling_preset": "non_thinking",
-      "context_note": "Only recommended for the 32K+ context general-purpose Qwen2.5-7B-Instruct release. The 4K-context Qwen2.5-Math-7B-Instruct cannot satisfy n_ctx >= max_tokens + 4096 (see qwen2.5-math-7b-instruct).",
-      "preflight_note": "Run a 2-prompt synthetic preflight with --thinking off to confirm the current llama-server tolerates the extra chat_template_kwargs.enable_thinking field (ignored by non-thinking templates) and that --jinja yields normal visible content/tool calls. Never pass --thinking high.",
+      "context_note": "General 32K+ release. Verify the selected effective per-slot context using preflight.",
+      "preflight_note": "Select --thinking off and --thinking-control none. Verify a visible response with streaming preflight.",
       "profiles": {
         "8": {
           "parallel": 1,
@@ -629,7 +630,7 @@
         "off"
       ],
       "supported": false,
-      "reason": "The 4K-context release cannot satisfy the client hard check n_ctx >= max_tokens + 4096 (even max_tokens=1 requires n_ctx >= 4097, so n_ctx=4096 always fails). Use the 32K+ general Qwen2.5-7B-Instruct or another longer-context model.",
+      "reason": "This 4K short-context checkpoint has no validated preset for the frozen comparison budget. Use an explicitly documented custom deployment for separate short-context experiments.",
       "recommended_alternative": "qwen2.5-7b-instruct"
     }
   },
