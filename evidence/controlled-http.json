@@ -1,0 +1,47 @@
+{
+  "source": "controlled-http-injection",
+  "backend_build": "b11669-620d2225c",
+  "model_sha256": "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223",
+  "executable_sha256": "6a14182ce049dcd7a0a0287484ea403824cfdb84dbec549fa39174a62f3a1c0c",
+  "start_utc": "2026-12-20T02:23:54.277Z",
+  "end_utc": "2026-12-20T02:24:19.088Z",
+  "kit": "05aff2256fa5beb42d1618451b4e63f3aceb9c12",
+  "expected": 5,
+  "injections": [
+    401,
+    503,
+    503
+  ],
+  "pauses": [
+    {
+      "http": 401,
+      "completed": 1,
+      "remaining_requests": 2,
+      "events_prefix_sha256": "9e373d4040b058c0f2bd56e1b1180fbd55e288f391e092faa014d8ebc42a5a7d"
+    },
+    {
+      "http": 503,
+      "completed": 2,
+      "remaining_requests": 1,
+      "events_prefix_sha256": "500fcc8fba1a6d30c2fa5800fb0e1980a093b0d720b3c6e80f4494d25bb6f002"
+    }
+  ],
+  "attempted_A": 8,
+  "forwarded_A": 5,
+  "forwarded_B": 0,
+  "attempts": 8,
+  "valid": 5,
+  "anomaly": 0,
+  "repeated_A": 0,
+  "unchanged_prefix": true,
+  "repeat_sealed": true,
+  "events_sha256": "7a6515c70cea2e7dae52ff7e65507dcce1bdb4e5fa1c1e6d778ecad0014cae62",
+  "seal_sha256": "9d4329df117f5375a9edaaa550769d8c9edf6f589688e73c682530086d20cfa7",
+  "actual_generation": "Qwen3.5-2B on RTX 4090 D",
+  "rejections_injected_on_loopback": true,
+  "raw_match": 5,
+  "receipt_sha256": "4a56910aa3bc681e0c7564b1fb170ca1d974d6f065bda991b68fcaa6a0dc38b6",
+  "prediction_sha256": "d24d890e10e85397608019be8bbaf095347e3e2f02bb933db34fa25f38a4990b",
+  "correct": 4,
+  "accuracy": 0.8
+}

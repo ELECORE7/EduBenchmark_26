@@ -1,0 +1,42 @@
+[
+  {
+    "name": "direct",
+    "common": 4,
+    "expected": 6,
+    "off_correct": 3,
+    "high_correct": 3,
+    "matched": 3
+  },
+  {
+    "name": "fixed-1",
+    "common": 4,
+    "expected": 6,
+    "off_correct": 3,
+    "high_correct": 3,
+    "matched": 3
+  },
+  {
+    "name": "fixed-4",
+    "common": 3,
+    "expected": 6,
+    "off_correct": 1,
+    "high_correct": 3,
+    "matched": 1
+  },
+  {
+    "name": "fresh-dev",
+    "common": 15,
+    "expected": 18,
+    "off_correct": 11,
+    "high_correct": 12,
+    "matched": 13
+  },
+  {
+    "name": "fresh-train",
+    "common": 6,
+    "expected": 18,
+    "off_correct": 5,
+    "high_correct": 5,
+    "matched": 5
+  }
+]

@@ -1,0 +1,39 @@
+[
+  {
+    "id": "v16-limit-1",
+    "question_type": "single_choice",
+    "school_stage": "synthetic",
+    "grade": null,
+    "subject": "合成",
+    "choices": {
+      "A": "9",
+      "B": "16",
+      "C": "20",
+      "D": "36"
+    },
+    "question": "有五只灰兔和四只白兔，每种颜色各选一只，一共有多少种不同的组合？"
+  },
+  {
+    "id": "v16-limit-2",
+    "question_type": "multiple_choice",
+    "school_stage": "synthetic",
+    "grade": null,
+    "subject": "合成",
+    "choices": {
+      "A": "101",
+      "B": "121",
+      "C": "131",
+      "D": "143"
+    },
+    "question": "请逐一检查下列每个数是否为质数，选出所有质数。"
+  },
+  {
+    "id": "v16-limit-3",
+    "question_type": "fill_blank",
+    "school_stage": "synthetic",
+    "grade": null,
+    "subject": "合成",
+    "choices": {},
+    "question": "按步骤求出 1 到 1000 内所有既是 3 的倍数又是 5 的倍数的正整数的和，填入 ____。"
+  }
+]

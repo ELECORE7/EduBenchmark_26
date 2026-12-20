@@ -1,0 +1,38 @@
+[
+  {
+    "question_type": "fill_blank",
+    "school_stage": "synthetic",
+    "subject": "合成",
+    "grade": null,
+    "choices": {},
+    "question": "已知正整数 a=5，b=7。a+b=____，a×b=____。请把两个数写在同一句话里，用“最终两个空分别是 x 和 y。”的格式给出结论。x、y 是不带单位的数值，请用纯文本。",
+    "id": "transcription-synthetic-0"
+  },
+  {
+    "question_type": "fill_blank",
+    "school_stage": "synthetic",
+    "subject": "合成",
+    "grade": null,
+    "choices": {},
+    "question": "某书架上层有 18 本书，下层有 9 本书。两层合计 ____ 本，上层比下层多 ____ 本。最后请用“最终两个空分别是 x 和 y。”提交两个数字，x 和 y 用实际数字替换。",
+    "id": "transcription-synthetic-1"
+  },
+  {
+    "question_type": "fill_blank",
+    "school_stage": "synthetic",
+    "subject": "合成",
+    "grade": null,
+    "choices": {},
+    "question": "甲数为 8，乙数为 2。甲数的两倍是 ____，乙数的三倍是 ____。请仅用一句完整的普通中文陈述句给出结论，句式为“最终两个空分别是 x 和 y。”，不用括号、Markdown 或公式。",
+    "id": "transcription-synthetic-2"
+  },
+  {
+    "question_type": "fill_blank",
+    "school_stage": "synthetic",
+    "subject": "合成",
+    "grade": null,
+    "choices": {},
+    "question": "计算 4+7=____，9-3=____。请按题目顺序，直接用“最终两个空分别是 ... 和 ...。”说明结果，数字不带额外符号。",
+    "id": "transcription-synthetic-3"
+  }
+]

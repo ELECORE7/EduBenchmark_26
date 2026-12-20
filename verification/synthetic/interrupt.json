@@ -1,0 +1,57 @@
+[
+  {
+    "id": "v16-interrupt-1",
+    "question_type": "fill_blank",
+    "school_stage": "synthetic",
+    "grade": null,
+    "subject": "合成",
+    "choices": {},
+    "question": "数字 9 的下一个整数是 ____。"
+  },
+  {
+    "id": "v16-interrupt-2",
+    "question_type": "fill_blank",
+    "school_stage": "synthetic",
+    "grade": null,
+    "subject": "合成",
+    "choices": {},
+    "question": "请按步骤用两种方法计算从 1 加到 99 的和，验证结果后填 ____。"
+  },
+  {
+    "id": "v16-interrupt-3",
+    "question_type": "single_choice",
+    "school_stage": "synthetic",
+    "grade": null,
+    "subject": "合成",
+    "choices": {
+      "A": "牛",
+      "B": "鸽子",
+      "C": "猫",
+      "D": "羊"
+    },
+    "question": "以下哪一种动物可以飞行？"
+  },
+  {
+    "id": "v16-interrupt-4",
+    "question_type": "multiple_choice",
+    "school_stage": "synthetic",
+    "grade": null,
+    "subject": "合成",
+    "choices": {
+      "A": "0",
+      "B": "9",
+      "C": "1",
+      "D": "12"
+    },
+    "question": "选择所有比 3 大的整数。"
+  },
+  {
+    "id": "v16-interrupt-5",
+    "question_type": "fill_blank",
+    "school_stage": "synthetic",
+    "grade": null,
+    "subject": "合成",
+    "choices": {},
+    "question": "十进制数字 10 写成二进制是 ____。"
+  }
+]

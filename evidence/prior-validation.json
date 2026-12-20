@@ -1,0 +1,548 @@
+{
+  "note": "Previously completed v20 experiments only, excluded from live v21 counts.",
+  "release": {
+    "source": "ab63df78b84a87e45e4ee902adef714b7debd959",
+    "snapshot": "ba30113ec9df1efcce001a6e0d4436e722db8545",
+    "verified_files": 123,
+    "shared_files": 122,
+    "release_sha256": "a060180b807591e3e1f4d9fafa3584765eb314196e8076f096a98e4306b98ec3",
+    "source_checkout": {
+      "file_count": 123,
+      "blob_count": 119,
+      "all_blobs_allowed": true,
+      "sha256": "000cfdbd106d13983816f762ba36524a4dcbae282226ec73d43afbc4f6855429"
+    }
+  },
+  "sweep": {
+    "complete": true,
+    "count": 6,
+    "source_sha256": "5ddf9b7ceb81892c26460636c37d6e69754f9d2a05cd34b440c5912e96394839",
+    "sample_sha256": "5ddf9b7ceb81892c26460636c37d6e69754f9d2a05cd34b440c5912e96394839",
+    "levels": [
+      1,
+      2,
+      4
+    ],
+    "repeats": 1,
+    "criteria": {
+      "min_agreement": 0.95,
+      "max_p95_ms": null,
+      "max_vram_mib": null
+    },
+    "selected": {
+      "off": 1,
+      "high": 4
+    },
+    "rows": [
+      {
+        "thinking": "off",
+        "concurrency": 1,
+        "repeats": 1,
+        "valid_per_second": 0.05968442829485376,
+        "worst_agreement": 1,
+        "repeat_agreement": null,
+        "worst_p95_ms": 47026,
+        "peak_mib": 1801,
+        "exclusions": []
+      },
+      {
+        "thinking": "off",
+        "concurrency": 2,
+        "repeats": 1,
+        "valid_per_second": 0.06186004394160597,
+        "worst_agreement": 0.8,
+        "repeat_agreement": null,
+        "worst_p95_ms": 73350,
+        "peak_mib": 1955,
+        "exclusions": [
+          "more_anomalies_or_truncation",
+          "agreement"
+        ]
+      },
+      {
+        "thinking": "off",
+        "concurrency": 4,
+        "repeats": 1,
+        "valid_per_second": 0.030971970337815798,
+        "worst_agreement": 0.75,
+        "repeat_agreement": null,
+        "worst_p95_ms": 124760,
+        "peak_mib": 2267,
+        "exclusions": [
+          "more_anomalies_or_truncation",
+          "agreement"
+        ]
+      },
+      {
+        "thinking": "high",
+        "concurrency": 1,
+        "repeats": 1,
+        "valid_per_second": 0.017455300167416494,
+        "worst_agreement": 1,
+        "repeat_agreement": null,
+        "worst_p95_ms": 57086,
+        "peak_mib": 1801,
+        "exclusions": []
+      },
+      {
+        "thinking": "high",
+        "concurrency": 2,
+        "repeats": 1,
+        "valid_per_second": 0.01534235889867838,
+        "worst_agreement": 0.6666666666666666,
+        "repeat_agreement": null,
+        "worst_p95_ms": 90025,
+        "peak_mib": 1955,
+        "exclusions": [
+          "more_anomalies_or_truncation",
+          "agreement"
+        ]
+      },
+      {
+        "thinking": "high",
+        "concurrency": 4,
+        "repeats": 1,
+        "valid_per_second": 0.024813141421963367,
+        "worst_agreement": 1,
+        "repeat_agreement": null,
+        "worst_p95_ms": 127231,
+        "peak_mib": 2267,
+        "exclusions": []
+      }
+    ],
+    "arms": [
+      {
+        "run_id": "dev-9d1f3a9f-831-off-r1-c1",
+        "thinking": "off",
+        "concurrency": 1,
+        "valid": 6,
+        "latency_p95_ms": 47026,
+        "seconds": 100.52873373199999,
+        "ttft_p95_ms": 158,
+        "valid_per_second": 0.05968442829485376,
+        "peak_mib": 1801,
+        "failures": 0,
+        "partials": 0,
+        "truncated": 0,
+        "phase_b_calls": 0,
+        "phase_b_accepted": 0,
+        "vs_serial": {
+          "common": 6,
+          "matched": 6,
+          "lost": 0,
+          "gained": 0,
+          "agreement": 1
+        },
+        "retries": 0,
+        "clipped_requests": 0,
+        "gpu": [
+          {
+            "name": "NVIDIA GeForce RTX 4090 D",
+            "capacity_mib": 24564,
+            "peak_mib": 1801,
+            "mean_util_percent": 48.252252252252255,
+            "samples": 111
+          }
+        ]
+      },
+      {
+        "run_id": "dev-9d1f3a9f-831-off-r1-c2",
+        "thinking": "off",
+        "concurrency": 2,
+        "valid": 5,
+        "latency_p95_ms": 73350,
+        "seconds": 80.82761798099999,
+        "ttft_p95_ms": 213,
+        "valid_per_second": 0.06186004394160597,
+        "peak_mib": 1955,
+        "failures": 0,
+        "partials": 0,
+        "truncated": 1,
+        "phase_b_calls": 0,
+        "phase_b_accepted": 0,
+        "vs_serial": {
+          "common": 5,
+          "matched": 4,
+          "lost": 1,
+          "gained": 0,
+          "agreement": 0.8
+        },
+        "retries": 0,
+        "clipped_requests": 0,
+        "gpu": [
+          {
+            "name": "NVIDIA GeForce RTX 4090 D",
+            "capacity_mib": 24564,
+            "peak_mib": 1955,
+            "mean_util_percent": 39.84615384615385,
+            "samples": 91
+          }
+        ]
+      },
+      {
+        "run_id": "dev-9d1f3a9f-831-off-r1-c4",
+        "thinking": "off",
+        "concurrency": 4,
+        "valid": 4,
+        "latency_p95_ms": 124760,
+        "seconds": 129.149032379,
+        "ttft_p95_ms": 368,
+        "valid_per_second": 0.030971970337815798,
+        "peak_mib": 2267,
+        "failures": 0,
+        "partials": 0,
+        "truncated": 0,
+        "phase_b_calls": 0,
+        "phase_b_accepted": 0,
+        "vs_serial": {
+          "common": 4,
+          "matched": 3,
+          "lost": 2,
+          "gained": 0,
+          "agreement": 0.75
+        },
+        "retries": 0,
+        "clipped_requests": 0,
+        "gpu": [
+          {
+            "name": "NVIDIA GeForce RTX 4090 D",
+            "capacity_mib": 24564,
+            "peak_mib": 2267,
+            "mean_util_percent": 38.39568345323741,
+            "samples": 139
+          }
+        ]
+      },
+      {
+        "run_id": "dev-9d1f3a9f-831-high-r1-c1",
+        "thinking": "high",
+        "concurrency": 1,
+        "valid": 4,
+        "latency_p95_ms": 57086,
+        "seconds": 229.15675821300002,
+        "ttft_p95_ms": 171,
+        "valid_per_second": 0.017455300167416494,
+        "peak_mib": 1801,
+        "failures": 0,
+        "partials": 0,
+        "truncated": 2,
+        "phase_b_calls": 0,
+        "phase_b_accepted": 0,
+        "vs_serial": {
+          "common": 4,
+          "matched": 4,
+          "lost": 0,
+          "gained": 0,
+          "agreement": 1
+        },
+        "retries": 0,
+        "clipped_requests": 0,
+        "gpu": [
+          {
+            "name": "NVIDIA GeForce RTX 4090 D",
+            "capacity_mib": 24564,
+            "peak_mib": 1801,
+            "mean_util_percent": 51.29133858267716,
+            "samples": 254
+          }
+        ]
+      },
+      {
+        "run_id": "dev-9d1f3a9f-831-high-r1-c2",
+        "thinking": "high",
+        "concurrency": 2,
+        "valid": 3,
+        "latency_p95_ms": 90025,
+        "seconds": 195.53707613100002,
+        "ttft_p95_ms": 211,
+        "valid_per_second": 0.01534235889867838,
+        "peak_mib": 1955,
+        "failures": 0,
+        "partials": 0,
+        "truncated": 3,
+        "phase_b_calls": 0,
+        "phase_b_accepted": 0,
+        "vs_serial": {
+          "common": 3,
+          "matched": 2,
+          "lost": 1,
+          "gained": 0,
+          "agreement": 0.6666666666666666
+        },
+        "retries": 0,
+        "clipped_requests": 0,
+        "gpu": [
+          {
+            "name": "NVIDIA GeForce RTX 4090 D",
+            "capacity_mib": 24564,
+            "peak_mib": 1955,
+            "mean_util_percent": 40.35454545454545,
+            "samples": 220
+          }
+        ]
+      },
+      {
+        "run_id": "dev-9d1f3a9f-831-high-r1-c4",
+        "thinking": "high",
+        "concurrency": 4,
+        "valid": 4,
+        "latency_p95_ms": 127231,
+        "seconds": 161.204900741,
+        "ttft_p95_ms": 371,
+        "valid_per_second": 0.024813141421963367,
+        "peak_mib": 2267,
+        "failures": 0,
+        "partials": 0,
+        "truncated": 2,
+        "phase_b_calls": 0,
+        "phase_b_accepted": 0,
+        "vs_serial": {
+          "common": 3,
+          "matched": 3,
+          "lost": 1,
+          "gained": 1,
+          "agreement": 1
+        },
+        "retries": 0,
+        "clipped_requests": 0,
+        "gpu": [
+          {
+            "name": "NVIDIA GeForce RTX 4090 D",
+            "capacity_mib": 24564,
+            "peak_mib": 2267,
+            "mean_util_percent": 34.193548387096776,
+            "samples": 186
+          }
+        ]
+      }
+    ]
+  },
+  "earlier_run_deltas": [
+    {
+      "mode": "off",
+      "concurrency": 1,
+      "earlier_recovery": 17,
+      "requests_match": 33,
+      "text_equal": 33,
+      "original_valid": 24,
+      "final_valid": 28,
+      "retained_valid_on_same_text": 24,
+      "newly_extracted_same_text": 4,
+      "correct_in_newly_extracted": 3,
+      "changed_or_dropped_valid_on_same_text": 0,
+      "frozen_A_only": {
+        "replayed": 33,
+        "newly_extracted": 4,
+        "retained_valid": 24,
+        "changed_or_dropped_valid": 0
+      },
+      "previous_snapshot": "70fbc6a6edb0ca9a3fcf20f259daded965ecf028",
+      "snapshot_v20": "ba30113ec9df1efcce001a6e0d4436e722db8545",
+      "previous_seal": "f5e63dcddd9514c041ac83d2fa8db307017078a863024215f658fc0e0094527f",
+      "seal_v20": "66492e68c72774ea2535a29e90173b56806e69dd430d6da2ba9c28a98c69800f"
+    },
+    {
+      "mode": "high",
+      "concurrency": 1,
+      "earlier_recovery": 17,
+      "requests_match": 33,
+      "text_equal": 33,
+      "original_valid": 21,
+      "final_valid": 23,
+      "retained_valid_on_same_text": 21,
+      "newly_extracted_same_text": 2,
+      "correct_in_newly_extracted": 1,
+      "changed_or_dropped_valid_on_same_text": 0,
+      "frozen_A_only": {
+        "replayed": 33,
+        "newly_extracted": 2,
+        "retained_valid": 21,
+        "changed_or_dropped_valid": 0
+      },
+      "previous_snapshot": "70fbc6a6edb0ca9a3fcf20f259daded965ecf028",
+      "snapshot_v20": "ba30113ec9df1efcce001a6e0d4436e722db8545",
+      "previous_seal": "6c4bdfd35106502dad71bb189a810eaddbf3b53b61847c63b769f4495464af09",
+      "seal_v20": "beb55bd9a3a1d6b39bfdc6ada35ea83e0ca2011c057e1b9e25719a006cfbc405"
+    }
+  ],
+  "v20_aggregate": {
+    "off": {
+      "expected": 57,
+      "valid": 51,
+      "correct": 37,
+      "coverage": 0.8947368421052632,
+      "accuracy": 0.7254901960784313,
+      "anomalies": 6,
+      "anomaly_sources": {
+        "v2_d_parse_error": 3,
+        "v2_d_truncated": 3
+      },
+      "diagnostic_causes": {
+        "length_with_visible_text": 5,
+        "unresolved_text": 1
+      },
+      "length": 5,
+      "stream_bytes": 74427543,
+      "events_bytes": 1198531,
+      "request_ms": 657959,
+      "macro_by_type": 0.5904761904761905,
+      "by_type": {
+        "single_choice": {
+          "expected": 38,
+          "valid": 35,
+          "correct": 27,
+          "coverage": 0.9210526315789473,
+          "accuracy": 0.7714285714285715,
+          "anomalies": 3,
+          "anomaly_sources": {
+            "v2_d_parse_error": 3
+          },
+          "diagnostic_causes": {
+            "length_with_visible_text": 2,
+            "unresolved_text": 1
+          },
+          "length": 2,
+          "stream_bytes": 38190205,
+          "events_bytes": 719442,
+          "request_ms": 339521
+        },
+        "multiple_choice": {
+          "expected": 5,
+          "valid": 4,
+          "correct": 1,
+          "coverage": 0.8,
+          "accuracy": 0.25,
+          "anomalies": 1,
+          "anomaly_sources": {
+            "v2_d_truncated": 1
+          },
+          "diagnostic_causes": {
+            "length_with_visible_text": 1
+          },
+          "length": 1,
+          "stream_bytes": 18839163,
+          "events_bytes": 216789,
+          "request_ms": 162165
+        },
+        "fill_blank": {
+          "expected": 14,
+          "valid": 12,
+          "correct": 9,
+          "coverage": 0.8571428571428571,
+          "accuracy": 0.75,
+          "anomalies": 2,
+          "anomaly_sources": {
+            "v2_d_truncated": 2
+          },
+          "diagnostic_causes": {
+            "length_with_visible_text": 2
+          },
+          "length": 2,
+          "stream_bytes": 17398175,
+          "events_bytes": 262300,
+          "request_ms": 156273
+        }
+      },
+      "planning_only": {
+        "estimated_stream_GiB": 9.7969765183908,
+        "estimated_event_GiB": 0.17961947259150055,
+        "estimated_A_request_hours": 25.942892331871345
+      }
+    },
+    "high": {
+      "expected": 57,
+      "valid": 42,
+      "correct": 34,
+      "coverage": 0.7368421052631579,
+      "accuracy": 0.8095238095238095,
+      "anomalies": 15,
+      "anomaly_sources": {
+        "v2_d_truncated": 12,
+        "v2_d_parse_error": 1,
+        "v2_phase_b_v_rejected": 2
+      },
+      "diagnostic_causes": {
+        "length_with_visible_text": 2,
+        "length_no_visible_text": 11,
+        "transcription_not_accepted": 2
+      },
+      "length": 13,
+      "stream_bytes": 215943266,
+      "events_bytes": 3184168,
+      "request_ms": 1804837,
+      "macro_by_type": null,
+      "by_type": {
+        "single_choice": {
+          "expected": 38,
+          "valid": 31,
+          "correct": 26,
+          "coverage": 0.8157894736842105,
+          "accuracy": 0.8387096774193549,
+          "anomalies": 7,
+          "anomaly_sources": {
+            "v2_d_truncated": 5,
+            "v2_phase_b_v_rejected": 2
+          },
+          "diagnostic_causes": {
+            "length_no_visible_text": 5,
+            "transcription_not_accepted": 2
+          },
+          "length": 5,
+          "stream_bytes": 133099242,
+          "events_bytes": 2100773,
+          "request_ms": 1112319
+        },
+        "multiple_choice": {
+          "expected": 5,
+          "valid": 0,
+          "correct": 0,
+          "coverage": 0,
+          "accuracy": null,
+          "anomalies": 5,
+          "anomaly_sources": {
+            "v2_d_truncated": 5
+          },
+          "diagnostic_causes": {
+            "length_with_visible_text": 1,
+            "length_no_visible_text": 4
+          },
+          "length": 5,
+          "stream_bytes": 34812264,
+          "events_bytes": 423473,
+          "request_ms": 289473
+        },
+        "fill_blank": {
+          "expected": 14,
+          "valid": 11,
+          "correct": 8,
+          "coverage": 0.7857142857142857,
+          "accuracy": 0.7272727272727273,
+          "anomalies": 3,
+          "anomaly_sources": {
+            "v2_d_truncated": 2,
+            "v2_d_parse_error": 1
+          },
+          "diagnostic_causes": {
+            "length_no_visible_text": 2,
+            "length_with_visible_text": 1
+          },
+          "length": 3,
+          "stream_bytes": 48031760,
+          "events_bytes": 659922,
+          "request_ms": 403045
+        }
+      },
+      "planning_only": {
+        "estimated_stream_GiB": 33.07650025333033,
+        "estimated_event_GiB": 0.51687614871189,
+        "estimated_A_request_hours": 82.4429822997076
+      }
+    },
+    "paired": {
+      "count": 42,
+      "matched": 33,
+      "off_correct": 31,
+      "high_correct": 34
+    }
+  }
+}

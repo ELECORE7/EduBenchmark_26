@@ -1,0 +1,50 @@
+Node 26.13.1  npm 11.20.0
+Pi model catalog SHA-256 48c17cd79668cd3c3ff43626fddbc1318f5473ebf9a8bf250c5dc8d9cfbc22f5
+npm run build:offline exit 0
+./test.sh exit 0
+ℹ tests 66
+ℹ pass 66
+ℹ fail 0
+> @earendil-works/pi-agent-core@1.6.0 test
+Test Files  5 passed (5)
+Tests  96 passed (96)
+> @earendil-works/pi-ai@1.6.0 test
+Test Files  162 passed | 29 skipped (191)
+Tests  1926 passed | 897 skipped (2823)
+> @earendil-works/chord@1.6.0 test
+Test Files  247 passed | 13 skipped (260)
+Tests  3812 passed | 73 skipped (3885)
+> @earendil-works/pi-codemode@1.6.0 test
+Test Files  6 passed (6)
+Tests  228 passed | 3 skipped (231)
+> @earendil-works/pi-coding-agent@1.6.0 test
+Test Files  366 passed | 6 skipped (372)
+Tests  3174 passed | 53 skipped (3227)
+> @earendil-works/pi-durable@1.6.0 test
+Test Files  105 passed | 2 skipped (107)
+Tests  2034 passed | 4 skipped (2038)
+Test Files  105 passed | 2 skipped (107)
+Tests  2034 passed | 4 skipped (2038)
+> @earendil-works/pi-durable@1.6.0 test:store
+Test Files  25 passed (25)
+Tests  555 passed | 5 skipped (560)
+> @earendil-works/pi-durable@1.6.0 test:workers
+Test Files  2 passed (2)
+Tests  38 passed (38)
+> @earendil-works/pi-env@1.6.0 test
+Test Files  8 passed | 1 skipped (9)
+Tests  124 passed | 2 skipped (126)
+> @earendil-works/pi-evals@1.6.0 test
+Test Files  6 passed (6)
+Tests  54 passed (54)
+> @earendil-works/pi-mcp@1.6.0 test
+Test Files  14 passed (14)
+Tests  133 passed (133)
+> @earendil-works/pi-schema@1.6.0 test
+Test Files  8 passed (8)
+Tests  8744 passed | 9 expected fail | 2 skipped (8755)
+> @earendil-works/pi-telemetry@1.6.0 test
+Test Files  6 passed (6)
+Tests  52 passed (52)
+> @earendil-works/pi-tui@1.6.0 test
+Node dot reporter, 1339 dots, no failures reported. No aggregate counts emitted.

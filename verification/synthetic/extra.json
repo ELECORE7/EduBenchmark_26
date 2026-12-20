@@ -1,0 +1,71 @@
+[
+  {
+    "id": "v16-transcribe-fill-1",
+    "question_type": "fill_blank",
+    "school_stage": "synthetic",
+    "grade": null,
+    "subject": "合成",
+    "choices": {},
+    "question": "取连续自然数 6、7、8，其中最小的是 ____，最大的是 ____。末句按“最终填写x和y。”作答，用实际数字替换 x、y，不需要列式。"
+  },
+  {
+    "id": "v16-transcribe-fill-2",
+    "question_type": "fill_blank",
+    "school_stage": "synthetic",
+    "grade": null,
+    "subject": "合成",
+    "choices": {},
+    "question": "将 1/3、2/3 按从小到大填写在 ____ 与 ____。用“最终我填写的是 x 和 y。”给出末句，按原分数形式写。"
+  },
+  {
+    "id": "v16-transcribe-single-1",
+    "question_type": "single_choice",
+    "school_stage": "synthetic",
+    "grade": null,
+    "subject": "合成",
+    "choices": {
+      "A": "圆形",
+      "B": "蓝色",
+      "C": "柔软",
+      "D": "缓慢"
+    },
+    "question": "哪个词表示一种颜色？请在结尾用“我最终选择的是【字母】。”表达你的选择，括号内放所选字母。"
+  },
+  {
+    "id": "v16-transcribe-multi-1",
+    "question_type": "multiple_choice",
+    "school_stage": "synthetic",
+    "grade": null,
+    "subject": "合成",
+    "choices": {
+      "A": "3",
+      "B": "2",
+      "C": "7",
+      "D": "8"
+    },
+    "question": "选出所有偶数。请在结尾用“最后我选（字母）和（字母）。”的格式表达选择，每个全角括号放一个所选字母。"
+  },
+  {
+    "id": "v16-transcribe-fill-3",
+    "question_type": "fill_blank",
+    "school_stage": "synthetic",
+    "grade": null,
+    "subject": "合成",
+    "choices": {},
+    "question": "小雨带着七个苹果，送给同学两个。她带了 ____ 个苹果，还剩 ____ 个苹果。请把答案作为一句话，格式为“最后分别填入x和y。”，用数字替换 x 和 y。"
+  },
+  {
+    "id": "v16-transcribe-multi-2",
+    "question_type": "multiple_choice",
+    "school_stage": "synthetic",
+    "grade": null,
+    "subject": "合成",
+    "choices": {
+      "A": "乌鸦",
+      "B": "蝙蝠",
+      "C": "麻雀",
+      "D": "蜜蜂"
+    },
+    "question": "选出所有鸟类。在末尾以“最终答案：字母、字母 两项。”确认选择。"
+  }
+]
