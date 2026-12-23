@@ -1,0 +1,3071 @@
+{
+  "schema_version": "edubench-v21-token-efficiency-v1",
+  "model": "Qwen3.5-27B",
+  "backend_build": "b11669-620d2225c",
+  "scope": "10,000 test IDs, formal requests and selective retests. Excludes Dev, preflight, service startup and offline scoring.",
+  "methodology": {
+    "input": "timings.prompt_n + timings.cache_n",
+    "cache_hit": "timings.cache_n",
+    "prompt_eval": "timings.prompt_n",
+    "output": "timings.predicted_n",
+    "total": "input + output",
+    "sources": "formal request_result.response.raw.timings cross-checked against raw SSE; supplemental response.timings checked against usage",
+    "percentiles": "nearest rank ceil(p*n)",
+    "distributions": "request groups count physical requests; question groups require full counts for included stages. Four interrupted calls excluded, including affected IDs from complete-case distributions. Totals and costs are lower bounds.",
+    "cost": "observed tokens from all answers divided by correct count",
+    "cap": "predicted_n == request.max_tokens checked against finish_reason=length, denominator measured requests",
+    "repeat": "No repeat supplement. B transcribes.",
+    "score_key": "final_group uses merged score; first_group uses sealed score",
+    "interval": "histograms left inclusive right exclusive; time windows include interruptions"
+  },
+  "data_quality": {
+    "counted_requests": 10058,
+    "observed_input": 10054,
+    "observed_output": 10054,
+    "input_coverage": 0.9996023066215948,
+    "output_coverage": 0.9996023066215948,
+    "missing": 4,
+    "estimated": 0,
+    "reconstructed": 0,
+    "SSE_timings_verified": 10008,
+    "supplement_usage_verified": 46,
+    "partial_included": 0,
+    "complete_questions": 9996,
+    "question_coverage": 0.9996
+  },
+  "totals": {
+    "samples": 10058,
+    "requests": 10058,
+    "count": 10058,
+    "measured": 10054,
+    "missing": 4,
+    "coverage": 0.9996023066215948,
+    "input_tokens": 2326204,
+    "output_tokens": 8758683,
+    "total_tokens": 11084887,
+    "cache_hit_tokens": 882171,
+    "prompt_eval_tokens": 1444033,
+    "at_budget": 24,
+    "partial": 4,
+    "usage_crosschecked": 46,
+    "finish_length": 24,
+    "cap_rate": 0.0023871096081161725,
+    "distribution": {
+      "input_tokens": {
+        "n": 10054,
+        "sum": 2326204,
+        "mean": 231.3709966182614,
+        "p50": 196,
+        "p90": 309,
+        "p95": 523,
+        "p99": 677,
+        "max": 3027
+      },
+      "output_tokens": {
+        "n": 10054,
+        "sum": 8758683,
+        "mean": 871.1640143226576,
+        "p50": 618,
+        "p90": 1365,
+        "p95": 2082,
+        "p99": 6865,
+        "max": 12288
+      },
+      "total_tokens": {
+        "n": 10054,
+        "sum": 11084887,
+        "mean": 1102.535010940919,
+        "p50": 851,
+        "p90": 1633,
+        "p95": 2383,
+        "p99": 7147,
+        "max": 12683
+      }
+    }
+  },
+  "first_total": {
+    "samples": 10012,
+    "requests": 10012,
+    "count": 10012,
+    "measured": 10008,
+    "missing": 4,
+    "coverage": 0.9996004794246903,
+    "input_tokens": 2313829,
+    "output_tokens": 8757546,
+    "total_tokens": 11071375,
+    "cache_hit_tokens": 879269,
+    "prompt_eval_tokens": 1434560,
+    "at_budget": 24,
+    "partial": 4,
+    "usage_crosschecked": 0,
+    "finish_length": 24,
+    "cap_rate": 0.002398081534772182,
+    "distribution": {
+      "input_tokens": {
+        "n": 10008,
+        "sum": 2313829,
+        "mean": 231.19794164668266,
+        "p50": 196,
+        "p90": 307,
+        "p95": 523,
+        "p99": 674,
+        "max": 3027
+      },
+      "output_tokens": {
+        "n": 10008,
+        "sum": 8757546,
+        "mean": 875.054556354916,
+        "p50": 620,
+        "p90": 1370,
+        "p95": 2095,
+        "p99": 6865,
+        "max": 12288
+      },
+      "total_tokens": {
+        "n": 10008,
+        "sum": 11071375,
+        "mean": 1106.2524980015987,
+        "p50": 853,
+        "p90": 1636,
+        "p95": 2386,
+        "p99": 7147,
+        "max": 12683
+      }
+    }
+  },
+  "supplement_total": {
+    "samples": 46,
+    "requests": 46,
+    "count": 46,
+    "measured": 46,
+    "missing": 0,
+    "coverage": 1.0,
+    "input_tokens": 12375,
+    "output_tokens": 1137,
+    "total_tokens": 13512,
+    "cache_hit_tokens": 2902,
+    "prompt_eval_tokens": 9473,
+    "at_budget": 0,
+    "partial": 0,
+    "usage_crosschecked": 46,
+    "finish_length": 0,
+    "cap_rate": 0.0,
+    "distribution": {
+      "input_tokens": {
+        "n": 46,
+        "sum": 12375,
+        "mean": 269.0217391304348,
+        "p50": 223,
+        "p90": 415,
+        "p95": 434,
+        "p99": 803,
+        "max": 803
+      },
+      "output_tokens": {
+        "n": 46,
+        "sum": 1137,
+        "mean": 24.717391304347824,
+        "p50": 14,
+        "p90": 68,
+        "p95": 68,
+        "p99": 124,
+        "max": 124
+      },
+      "total_tokens": {
+        "n": 46,
+        "sum": 13512,
+        "mean": 293.7391304347826,
+        "p50": 246,
+        "p90": 483,
+        "p95": 502,
+        "p99": 927,
+        "max": 927
+      }
+    },
+    "output_limits": {
+      "128": 29,
+      "1024": 17
+    }
+  },
+  "by_stage": {
+    "a_solve": {
+      "samples": 10000,
+      "requests": 10000,
+      "count": 10000,
+      "measured": 9996,
+      "missing": 4,
+      "coverage": 0.9996,
+      "input_tokens": 2309397,
+      "output_tokens": 8757415,
+      "total_tokens": 11066812,
+      "cache_hit_tokens": 879269,
+      "prompt_eval_tokens": 1430128,
+      "at_budget": 24,
+      "partial": 4,
+      "usage_crosschecked": 0,
+      "finish_length": 24,
+      "cap_rate": 0.0024009603841536613,
+      "distribution": {
+        "input_tokens": {
+          "n": 9996,
+          "sum": 2309397,
+          "mean": 231.03211284513804,
+          "p50": 196,
+          "p90": 306,
+          "p95": 524,
+          "p99": 677,
+          "max": 3027
+        },
+        "output_tokens": {
+          "n": 9996,
+          "sum": 8757415,
+          "mean": 876.0919367747099,
+          "p50": 620,
+          "p90": 1371,
+          "p95": 2096,
+          "p99": 6917,
+          "max": 12288
+        },
+        "total_tokens": {
+          "n": 9996,
+          "sum": 11066812,
+          "mean": 1107.124049619848,
+          "p50": 853,
+          "p90": 1636,
+          "p95": 2387,
+          "p99": 7194,
+          "max": 12683
+        }
+      },
+      "output_limits": {
+        "12288": 10000
+      }
+    },
+    "b_submit": {
+      "samples": 12,
+      "requests": 12,
+      "count": 12,
+      "measured": 12,
+      "missing": 0,
+      "coverage": 1.0,
+      "input_tokens": 4432,
+      "output_tokens": 131,
+      "total_tokens": 4563,
+      "cache_hit_tokens": 0,
+      "prompt_eval_tokens": 4432,
+      "at_budget": 0,
+      "partial": 0,
+      "usage_crosschecked": 0,
+      "finish_length": 0,
+      "cap_rate": 0.0,
+      "distribution": {
+        "input_tokens": {
+          "n": 12,
+          "sum": 4432,
+          "mean": 369.3333333333333,
+          "p50": 362,
+          "p90": 384,
+          "p95": 430,
+          "p99": 430,
+          "max": 430
+        },
+        "output_tokens": {
+          "n": 12,
+          "sum": 131,
+          "mean": 10.916666666666666,
+          "p50": 11,
+          "p90": 16,
+          "p95": 16,
+          "p99": 16,
+          "max": 16
+        },
+        "total_tokens": {
+          "n": 12,
+          "sum": 4563,
+          "mean": 380.25,
+          "p50": 370,
+          "p90": 400,
+          "p95": 442,
+          "p99": 442,
+          "max": 442
+        }
+      },
+      "output_limits": {
+        "64": 12
+      }
+    },
+    "supp1": {
+      "samples": 46,
+      "requests": 46,
+      "count": 46,
+      "measured": 46,
+      "missing": 0,
+      "coverage": 1.0,
+      "input_tokens": 12375,
+      "output_tokens": 1137,
+      "total_tokens": 13512,
+      "cache_hit_tokens": 2902,
+      "prompt_eval_tokens": 9473,
+      "at_budget": 0,
+      "partial": 0,
+      "usage_crosschecked": 46,
+      "finish_length": 0,
+      "cap_rate": 0.0,
+      "distribution": {
+        "input_tokens": {
+          "n": 46,
+          "sum": 12375,
+          "mean": 269.0217391304348,
+          "p50": 223,
+          "p90": 415,
+          "p95": 434,
+          "p99": 803,
+          "max": 803
+        },
+        "output_tokens": {
+          "n": 46,
+          "sum": 1137,
+          "mean": 24.717391304347824,
+          "p50": 14,
+          "p90": 68,
+          "p95": 68,
+          "p99": 124,
+          "max": 124
+        },
+        "total_tokens": {
+          "n": 46,
+          "sum": 13512,
+          "mean": 293.7391304347826,
+          "p50": 246,
+          "p90": 483,
+          "p95": 502,
+          "p99": 927,
+          "max": 927
+        }
+      },
+      "output_limits": {
+        "128": 29,
+        "1024": 17
+      }
+    },
+    "offline_recovery": {
+      "samples": 0,
+      "requests": 0,
+      "count": 0,
+      "measured": 0,
+      "missing": 0,
+      "coverage": null,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "total_tokens": 0,
+      "cache_hit_tokens": 0,
+      "prompt_eval_tokens": 0,
+      "at_budget": 0,
+      "partial": 0,
+      "usage_crosschecked": 0,
+      "finish_length": 0,
+      "cap_rate": null,
+      "distribution": {
+        "input_tokens": {
+          "n": 0
+        },
+        "output_tokens": {
+          "n": 0
+        },
+        "total_tokens": {
+          "n": 0
+        }
+      }
+    }
+  },
+  "disjoint_request_groups": {
+    "A": {
+      "samples": 10000,
+      "requests": 10000,
+      "count": 10000,
+      "measured": 9996,
+      "missing": 4,
+      "coverage": 0.9996,
+      "input_tokens": 2309397,
+      "output_tokens": 8757415,
+      "total_tokens": 11066812,
+      "cache_hit_tokens": 879269,
+      "prompt_eval_tokens": 1430128,
+      "at_budget": 24,
+      "partial": 4,
+      "usage_crosschecked": 0,
+      "finish_length": 24,
+      "cap_rate": 0.0024009603841536613,
+      "distribution": {
+        "input_tokens": {
+          "n": 9996,
+          "sum": 2309397,
+          "mean": 231.03211284513804,
+          "p50": 196,
+          "p90": 306,
+          "p95": 524,
+          "p99": 677,
+          "max": 3027
+        },
+        "output_tokens": {
+          "n": 9996,
+          "sum": 8757415,
+          "mean": 876.0919367747099,
+          "p50": 620,
+          "p90": 1371,
+          "p95": 2096,
+          "p99": 6917,
+          "max": 12288
+        },
+        "total_tokens": {
+          "n": 9996,
+          "sum": 11066812,
+          "mean": 1107.124049619848,
+          "p50": 853,
+          "p90": 1636,
+          "p95": 2387,
+          "p99": 7194,
+          "max": 12683
+        }
+      },
+      "output_limits": {
+        "12288": 10000
+      }
+    },
+    "B": {
+      "samples": 12,
+      "requests": 12,
+      "count": 12,
+      "measured": 12,
+      "missing": 0,
+      "coverage": 1.0,
+      "input_tokens": 4432,
+      "output_tokens": 131,
+      "total_tokens": 4563,
+      "cache_hit_tokens": 0,
+      "prompt_eval_tokens": 4432,
+      "at_budget": 0,
+      "partial": 0,
+      "usage_crosschecked": 0,
+      "finish_length": 0,
+      "cap_rate": 0.0,
+      "distribution": {
+        "input_tokens": {
+          "n": 12,
+          "sum": 4432,
+          "mean": 369.3333333333333,
+          "p50": 362,
+          "p90": 384,
+          "p95": 430,
+          "p99": 430,
+          "max": 430
+        },
+        "output_tokens": {
+          "n": 12,
+          "sum": 131,
+          "mean": 10.916666666666666,
+          "p50": 11,
+          "p90": 16,
+          "p95": 16,
+          "p99": 16,
+          "max": 16
+        },
+        "total_tokens": {
+          "n": 12,
+          "sum": 4563,
+          "mean": 380.25,
+          "p50": 370,
+          "p90": 400,
+          "p95": 442,
+          "p99": 442,
+          "max": 442
+        }
+      },
+      "output_limits": {
+        "64": 12
+      }
+    },
+    "first_supplement": {
+      "samples": 46,
+      "requests": 46,
+      "count": 46,
+      "measured": 46,
+      "missing": 0,
+      "coverage": 1.0,
+      "input_tokens": 12375,
+      "output_tokens": 1137,
+      "total_tokens": 13512,
+      "cache_hit_tokens": 2902,
+      "prompt_eval_tokens": 9473,
+      "at_budget": 0,
+      "partial": 0,
+      "usage_crosschecked": 46,
+      "finish_length": 0,
+      "cap_rate": 0.0,
+      "distribution": {
+        "input_tokens": {
+          "n": 46,
+          "sum": 12375,
+          "mean": 269.0217391304348,
+          "p50": 223,
+          "p90": 415,
+          "p95": 434,
+          "p99": 803,
+          "max": 803
+        },
+        "output_tokens": {
+          "n": 46,
+          "sum": 1137,
+          "mean": 24.717391304347824,
+          "p50": 14,
+          "p90": 68,
+          "p95": 68,
+          "p99": 124,
+          "max": 124
+        },
+        "total_tokens": {
+          "n": 46,
+          "sum": 13512,
+          "mean": 293.7391304347826,
+          "p50": 246,
+          "p90": 483,
+          "p95": 502,
+          "p99": 927,
+          "max": 927
+        }
+      },
+      "output_limits": {
+        "128": 29,
+        "1024": 17
+      }
+    },
+    "repeated_supplement": {
+      "samples": 0,
+      "requests": 0,
+      "count": 0,
+      "measured": 0,
+      "missing": 0,
+      "coverage": null,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "total_tokens": 0,
+      "cache_hit_tokens": 0,
+      "prompt_eval_tokens": 0,
+      "at_budget": 0,
+      "partial": 0,
+      "usage_crosschecked": 0,
+      "finish_length": 0,
+      "cap_rate": null,
+      "distribution": {
+        "input_tokens": {
+          "n": 0
+        },
+        "output_tokens": {
+          "n": 0
+        },
+        "total_tokens": {
+          "n": 0
+        }
+      }
+    }
+  },
+  "extra_after_A": {
+    "samples": 58,
+    "requests": 58,
+    "count": 58,
+    "measured": 58,
+    "missing": 0,
+    "coverage": 1.0,
+    "input_tokens": 16807,
+    "output_tokens": 1268,
+    "total_tokens": 18075,
+    "cache_hit_tokens": 2902,
+    "prompt_eval_tokens": 13905,
+    "at_budget": 0,
+    "partial": 0,
+    "usage_crosschecked": 46,
+    "finish_length": 0,
+    "cap_rate": 0.0,
+    "distribution": {
+      "input_tokens": {
+        "n": 58,
+        "sum": 16807,
+        "mean": 289.7758620689655,
+        "p50": 279,
+        "p90": 415,
+        "p95": 434,
+        "p99": 803,
+        "max": 803
+      },
+      "output_tokens": {
+        "n": 58,
+        "sum": 1268,
+        "mean": 21.862068965517242,
+        "p50": 14,
+        "p90": 68,
+        "p95": 68,
+        "p99": 124,
+        "max": 124
+      },
+      "total_tokens": {
+        "n": 58,
+        "sum": 18075,
+        "mean": 311.63793103448273,
+        "p50": 288,
+        "p90": 471,
+        "p95": 502,
+        "p99": 927,
+        "max": 927
+      }
+    }
+  },
+  "by_question_type": {
+    "single_choice": {
+      "first_A": {
+        "samples": 9587,
+        "requests": 9587,
+        "count": 9587,
+        "measured": 9583,
+        "missing": 4,
+        "coverage": 0.9995827683321165,
+        "input_tokens": 2226579,
+        "output_tokens": 8069465,
+        "total_tokens": 10296044,
+        "cache_hit_tokens": 845536,
+        "prompt_eval_tokens": 1381043,
+        "at_budget": 18,
+        "partial": 0,
+        "usage_crosschecked": 0,
+        "finish_length": 18,
+        "cap_rate": 0.001878326202650527,
+        "distribution": {
+          "input_tokens": {
+            "n": 9583,
+            "sum": 2226579,
+            "mean": 232.34675988730044,
+            "p50": 196,
+            "p90": 306,
+            "p95": 527,
+            "p99": 679,
+            "max": 3027
+          },
+          "output_tokens": {
+            "n": 9583,
+            "sum": 8069465,
+            "mean": 842.0604194928519,
+            "p50": 616,
+            "p90": 1306,
+            "p95": 1908,
+            "p99": 6433,
+            "max": 12288
+          },
+          "total_tokens": {
+            "n": 9583,
+            "sum": 10296044,
+            "mean": 1074.4071793801525,
+            "p50": 849,
+            "p90": 1565,
+            "p95": 2188,
+            "p99": 6697,
+            "max": 12663
+          }
+        }
+      },
+      "first": {
+        "samples": 9587,
+        "requests": 9587,
+        "count": 9587,
+        "measured": 9583,
+        "missing": 4,
+        "coverage": 0.9995827683321165,
+        "input_tokens": 2226579,
+        "output_tokens": 8069465,
+        "total_tokens": 10296044,
+        "cache_hit_tokens": 845536,
+        "prompt_eval_tokens": 1381043,
+        "at_budget": 18,
+        "partial": 0,
+        "usage_crosschecked": 0,
+        "finish_length": 18,
+        "cap_rate": 0.001878326202650527,
+        "distribution": {
+          "input_tokens": {
+            "n": 9583,
+            "sum": 2226579,
+            "mean": 232.34675988730044,
+            "p50": 196,
+            "p90": 306,
+            "p95": 527,
+            "p99": 679,
+            "max": 3027
+          },
+          "output_tokens": {
+            "n": 9583,
+            "sum": 8069465,
+            "mean": 842.0604194928519,
+            "p50": 616,
+            "p90": 1306,
+            "p95": 1908,
+            "p99": 6433,
+            "max": 12288
+          },
+          "total_tokens": {
+            "n": 9583,
+            "sum": 10296044,
+            "mean": 1074.4071793801525,
+            "p50": 849,
+            "p90": 1565,
+            "p95": 2188,
+            "p99": 6697,
+            "max": 12663
+          }
+        }
+      },
+      "end_to_end": {
+        "samples": 9587,
+        "requests": 9611,
+        "count": 9587,
+        "measured": 9583,
+        "missing": 4,
+        "coverage": 0.9995827683321165,
+        "input_tokens": 2231146,
+        "output_tokens": 8069702,
+        "total_tokens": 10300848,
+        "cache_hit_tokens": 847004,
+        "prompt_eval_tokens": 1384142,
+        "at_budget": 18,
+        "partial": 0,
+        "usage_crosschecked": 20,
+        "finish_length": 18,
+        "cap_rate": 0.001878326202650527,
+        "distribution": {
+          "input_tokens": {
+            "n": 9583,
+            "sum": 2231146,
+            "mean": 232.82333298549514,
+            "p50": 196,
+            "p90": 309,
+            "p95": 529,
+            "p99": 680,
+            "max": 3027
+          },
+          "output_tokens": {
+            "n": 9583,
+            "sum": 8069702,
+            "mean": 842.0851507878535,
+            "p50": 616,
+            "p90": 1306,
+            "p95": 1908,
+            "p99": 6433,
+            "max": 12306
+          },
+          "total_tokens": {
+            "n": 9583,
+            "sum": 10300848,
+            "mean": 1074.9084837733487,
+            "p50": 849,
+            "p90": 1565,
+            "p95": 2188,
+            "p99": 6697,
+            "max": 13050
+          }
+        }
+      },
+      "initial_correct": 9212,
+      "final_correct": 9303,
+      "supplement": {
+        "samples": 24,
+        "requests": 24,
+        "count": 24,
+        "measured": 24,
+        "missing": 0,
+        "coverage": 1.0,
+        "input_tokens": 5705,
+        "output_tokens": 278,
+        "total_tokens": 5983,
+        "cache_hit_tokens": 1772,
+        "prompt_eval_tokens": 3933,
+        "at_budget": 0,
+        "partial": 0,
+        "usage_crosschecked": 24,
+        "finish_length": 0,
+        "cap_rate": 0.0,
+        "distribution": {
+          "input_tokens": {
+            "n": 24,
+            "sum": 5705,
+            "mean": 237.70833333333334,
+            "p50": 202,
+            "p90": 315,
+            "p95": 373,
+            "p99": 634,
+            "max": 634
+          },
+          "output_tokens": {
+            "n": 24,
+            "sum": 278,
+            "mean": 11.583333333333334,
+            "p50": 11,
+            "p90": 18,
+            "p95": 18,
+            "p99": 18,
+            "max": 18
+          },
+          "total_tokens": {
+            "n": 24,
+            "sum": 5983,
+            "mean": 249.29166666666666,
+            "p50": 209,
+            "p90": 326,
+            "p95": 387,
+            "p99": 652,
+            "max": 652
+          }
+        }
+      },
+      "by_result": {
+        "correct": {
+          "samples": 9303,
+          "requests": 9315,
+          "count": 9303,
+          "measured": 9300,
+          "missing": 3,
+          "coverage": 0.999677523379555,
+          "input_tokens": 2141540,
+          "output_tokens": 7417525,
+          "total_tokens": 9559065,
+          "cache_hit_tokens": 821343,
+          "prompt_eval_tokens": 1320197,
+          "at_budget": 9,
+          "partial": 0,
+          "usage_crosschecked": 9,
+          "finish_length": 9,
+          "cap_rate": 0.000967741935483871,
+          "distribution": {
+            "input_tokens": {
+              "n": 9300,
+              "sum": 2141540,
+              "mean": 230.2731182795699,
+              "p50": 196,
+              "p90": 298,
+              "p95": 522,
+              "p99": 668,
+              "max": 3027
+            },
+            "output_tokens": {
+              "n": 9300,
+              "sum": 7417525,
+              "mean": 797.5833333333334,
+              "p50": 608,
+              "p90": 1230,
+              "p95": 1761,
+              "p99": 4962,
+              "max": 12306
+            },
+            "total_tokens": {
+              "n": 9300,
+              "sum": 9559065,
+              "mean": 1027.8564516129031,
+              "p50": 839,
+              "p90": 1495,
+              "p95": 2031,
+              "p99": 5169,
+              "max": 13050
+            }
+          }
+        },
+        "incorrect": {
+          "samples": 284,
+          "requests": 296,
+          "count": 284,
+          "measured": 283,
+          "missing": 1,
+          "coverage": 0.9964788732394366,
+          "input_tokens": 89606,
+          "output_tokens": 652177,
+          "total_tokens": 741783,
+          "cache_hit_tokens": 25661,
+          "prompt_eval_tokens": 63945,
+          "at_budget": 9,
+          "partial": 0,
+          "usage_crosschecked": 11,
+          "finish_length": 9,
+          "cap_rate": 0.03180212014134275,
+          "distribution": {
+            "input_tokens": {
+              "n": 283,
+              "sum": 89606,
+              "mean": 316.6289752650177,
+              "p50": 227,
+              "p90": 562,
+              "p95": 639,
+              "p99": 978,
+              "max": 2741
+            },
+            "output_tokens": {
+              "n": 283,
+              "sum": 652177,
+              "mean": 2304.512367491166,
+              "p50": 1013,
+              "p90": 6749,
+              "p95": 11068,
+              "p99": 12302,
+              "max": 12306
+            },
+            "total_tokens": {
+              "n": 283,
+              "sum": 741783,
+              "mean": 2621.141342756184,
+              "p50": 1391,
+              "p90": 6944,
+              "p95": 11303,
+              "p99": 12852,
+              "max": 12931
+            }
+          }
+        },
+        "anomaly": {
+          "samples": 0,
+          "requests": 0,
+          "count": 0,
+          "measured": 0,
+          "missing": 0,
+          "coverage": null,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "total_tokens": 0,
+          "cache_hit_tokens": 0,
+          "prompt_eval_tokens": 0,
+          "at_budget": 0,
+          "partial": 0,
+          "usage_crosschecked": 0,
+          "finish_length": 0,
+          "cap_rate": null,
+          "distribution": {
+            "input_tokens": {
+              "n": 0
+            },
+            "output_tokens": {
+              "n": 0
+            },
+            "total_tokens": {
+              "n": 0
+            }
+          }
+        }
+      },
+      "all_measured_requests": {
+        "samples": 9611,
+        "requests": 9611,
+        "count": 9611,
+        "measured": 9607,
+        "missing": 4,
+        "coverage": 0.9995838102174591,
+        "input_tokens": 2232284,
+        "output_tokens": 8069743,
+        "total_tokens": 10302027,
+        "cache_hit_tokens": 847308,
+        "prompt_eval_tokens": 1384976,
+        "at_budget": 18,
+        "partial": 4,
+        "usage_crosschecked": 24,
+        "finish_length": 18,
+        "cap_rate": 0.00187363380868117,
+        "distribution": {
+          "input_tokens": {
+            "n": 9607,
+            "sum": 2232284,
+            "mean": 232.36015405433537,
+            "p50": 196,
+            "p90": 306,
+            "p95": 527,
+            "p99": 678,
+            "max": 3027
+          },
+          "output_tokens": {
+            "n": 9607,
+            "sum": 8069743,
+            "mean": 839.9857395649005,
+            "p50": 615,
+            "p90": 1305,
+            "p95": 1907,
+            "p99": 6348,
+            "max": 12288
+          },
+          "total_tokens": {
+            "n": 9607,
+            "sum": 10302027,
+            "mean": 1072.345893619236,
+            "p50": 848,
+            "p90": 1564,
+            "p95": 2185,
+            "p99": 6680,
+            "max": 12663
+          }
+        }
+      }
+    },
+    "multiple_choice": {
+      "first_A": {
+        "samples": 147,
+        "requests": 147,
+        "count": 147,
+        "measured": 147,
+        "missing": 0,
+        "coverage": 1.0,
+        "input_tokens": 34196,
+        "output_tokens": 379787,
+        "total_tokens": 413983,
+        "cache_hit_tokens": 12003,
+        "prompt_eval_tokens": 22193,
+        "at_budget": 5,
+        "partial": 0,
+        "usage_crosschecked": 0,
+        "finish_length": 5,
+        "cap_rate": 0.034013605442176874,
+        "distribution": {
+          "input_tokens": {
+            "n": 147,
+            "sum": 34196,
+            "mean": 232.62585034013605,
+            "p50": 228,
+            "p90": 298,
+            "p95": 317,
+            "p99": 427,
+            "max": 428
+          },
+          "output_tokens": {
+            "n": 147,
+            "sum": 379787,
+            "mean": 2583.5850340136053,
+            "p50": 1721,
+            "p90": 5572,
+            "p95": 9928,
+            "p99": 12288,
+            "max": 12288
+          },
+          "total_tokens": {
+            "n": 147,
+            "sum": 413983,
+            "mean": 2816.2108843537417,
+            "p50": 1957,
+            "p90": 5771,
+            "p95": 10211,
+            "p99": 12575,
+            "max": 12605
+          }
+        }
+      },
+      "first": {
+        "samples": 147,
+        "requests": 147,
+        "count": 147,
+        "measured": 147,
+        "missing": 0,
+        "coverage": 1.0,
+        "input_tokens": 34196,
+        "output_tokens": 379787,
+        "total_tokens": 413983,
+        "cache_hit_tokens": 12003,
+        "prompt_eval_tokens": 22193,
+        "at_budget": 5,
+        "partial": 0,
+        "usage_crosschecked": 0,
+        "finish_length": 5,
+        "cap_rate": 0.034013605442176874,
+        "distribution": {
+          "input_tokens": {
+            "n": 147,
+            "sum": 34196,
+            "mean": 232.62585034013605,
+            "p50": 228,
+            "p90": 298,
+            "p95": 317,
+            "p99": 427,
+            "max": 428
+          },
+          "output_tokens": {
+            "n": 147,
+            "sum": 379787,
+            "mean": 2583.5850340136053,
+            "p50": 1721,
+            "p90": 5572,
+            "p95": 9928,
+            "p99": 12288,
+            "max": 12288
+          },
+          "total_tokens": {
+            "n": 147,
+            "sum": 413983,
+            "mean": 2816.2108843537417,
+            "p50": 1957,
+            "p90": 5771,
+            "p95": 10211,
+            "p99": 12575,
+            "max": 12605
+          }
+        }
+      },
+      "end_to_end": {
+        "samples": 147,
+        "requests": 152,
+        "count": 147,
+        "measured": 147,
+        "missing": 0,
+        "coverage": 1.0,
+        "input_tokens": 35554,
+        "output_tokens": 379886,
+        "total_tokens": 415440,
+        "cache_hit_tokens": 12335,
+        "prompt_eval_tokens": 23219,
+        "at_budget": 5,
+        "partial": 0,
+        "usage_crosschecked": 5,
+        "finish_length": 5,
+        "cap_rate": 0.034013605442176874,
+        "distribution": {
+          "input_tokens": {
+            "n": 147,
+            "sum": 35554,
+            "mean": 241.8639455782313,
+            "p50": 228,
+            "p90": 311,
+            "p95": 356,
+            "p99": 579,
+            "max": 639
+          },
+          "output_tokens": {
+            "n": 147,
+            "sum": 379886,
+            "mean": 2584.2585034013605,
+            "p50": 1721,
+            "p90": 5572,
+            "p95": 9928,
+            "p99": 12311,
+            "max": 12316
+          },
+          "total_tokens": {
+            "n": 147,
+            "sum": 415440,
+            "mean": 2826.122448979592,
+            "p50": 1957,
+            "p90": 5771,
+            "p95": 10211,
+            "p99": 12884,
+            "max": 12941
+          }
+        }
+      },
+      "initial_correct": 133,
+      "final_correct": 138,
+      "supplement": {
+        "samples": 5,
+        "requests": 5,
+        "count": 5,
+        "measured": 5,
+        "missing": 0,
+        "coverage": 1.0,
+        "input_tokens": 1358,
+        "output_tokens": 99,
+        "total_tokens": 1457,
+        "cache_hit_tokens": 332,
+        "prompt_eval_tokens": 1026,
+        "at_budget": 0,
+        "partial": 0,
+        "usage_crosschecked": 5,
+        "finish_length": 0,
+        "cap_rate": 0.0,
+        "distribution": {
+          "input_tokens": {
+            "n": 5,
+            "sum": 1358,
+            "mean": 271.6,
+            "p50": 279,
+            "p90": 322,
+            "p95": 322,
+            "p99": 322,
+            "max": 322
+          },
+          "output_tokens": {
+            "n": 5,
+            "sum": 99,
+            "mean": 19.8,
+            "p50": 17,
+            "p90": 28,
+            "p95": 28,
+            "p99": 28,
+            "max": 28
+          },
+          "total_tokens": {
+            "n": 5,
+            "sum": 1457,
+            "mean": 291.4,
+            "p50": 296,
+            "p90": 336,
+            "p95": 336,
+            "p99": 336,
+            "max": 336
+          }
+        }
+      },
+      "by_result": {
+        "correct": {
+          "samples": 138,
+          "requests": 139,
+          "count": 138,
+          "measured": 138,
+          "missing": 0,
+          "coverage": 1.0,
+          "input_tokens": 32085,
+          "output_tokens": 309010,
+          "total_tokens": 341095,
+          "cache_hit_tokens": 11268,
+          "prompt_eval_tokens": 20817,
+          "at_budget": 1,
+          "partial": 0,
+          "usage_crosschecked": 1,
+          "finish_length": 1,
+          "cap_rate": 0.007246376811594203,
+          "distribution": {
+            "input_tokens": {
+              "n": 138,
+              "sum": 32085,
+              "mean": 232.5,
+              "p50": 228,
+              "p90": 296,
+              "p95": 313,
+              "p99": 428,
+              "max": 553
+            },
+            "output_tokens": {
+              "n": 138,
+              "sum": 309010,
+              "mean": 2239.2028985507245,
+              "p50": 1626,
+              "p90": 3880,
+              "p95": 6736,
+              "p99": 9986,
+              "max": 12305
+            },
+            "total_tokens": {
+              "n": 138,
+              "sum": 341095,
+              "mean": 2471.7028985507245,
+              "p50": 1863,
+              "p90": 4117,
+              "p95": 6988,
+              "p99": 10226,
+              "max": 12858
+            }
+          }
+        },
+        "incorrect": {
+          "samples": 9,
+          "requests": 13,
+          "count": 9,
+          "measured": 9,
+          "missing": 0,
+          "coverage": 1.0,
+          "input_tokens": 3469,
+          "output_tokens": 70876,
+          "total_tokens": 74345,
+          "cache_hit_tokens": 1067,
+          "prompt_eval_tokens": 2402,
+          "at_budget": 4,
+          "partial": 0,
+          "usage_crosschecked": 4,
+          "finish_length": 4,
+          "cap_rate": 0.4444444444444444,
+          "distribution": {
+            "input_tokens": {
+              "n": 9,
+              "sum": 3469,
+              "mean": 385.44444444444446,
+              "p50": 417,
+              "p90": 639,
+              "p95": 639,
+              "p99": 639,
+              "max": 639
+            },
+            "output_tokens": {
+              "n": 9,
+              "sum": 70876,
+              "mean": 7875.111111111111,
+              "p50": 11170,
+              "p90": 12316,
+              "p95": 12316,
+              "p99": 12316,
+              "max": 12316
+            },
+            "total_tokens": {
+              "n": 9,
+              "sum": 74345,
+              "mean": 8260.555555555555,
+              "p50": 11526,
+              "p90": 12941,
+              "p95": 12941,
+              "p99": 12941,
+              "max": 12941
+            }
+          }
+        },
+        "anomaly": {
+          "samples": 0,
+          "requests": 0,
+          "count": 0,
+          "measured": 0,
+          "missing": 0,
+          "coverage": null,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "total_tokens": 0,
+          "cache_hit_tokens": 0,
+          "prompt_eval_tokens": 0,
+          "at_budget": 0,
+          "partial": 0,
+          "usage_crosschecked": 0,
+          "finish_length": 0,
+          "cap_rate": null,
+          "distribution": {
+            "input_tokens": {
+              "n": 0
+            },
+            "output_tokens": {
+              "n": 0
+            },
+            "total_tokens": {
+              "n": 0
+            }
+          }
+        }
+      },
+      "all_measured_requests": {
+        "samples": 152,
+        "requests": 152,
+        "count": 152,
+        "measured": 152,
+        "missing": 0,
+        "coverage": 1.0,
+        "input_tokens": 35554,
+        "output_tokens": 379886,
+        "total_tokens": 415440,
+        "cache_hit_tokens": 12335,
+        "prompt_eval_tokens": 23219,
+        "at_budget": 5,
+        "partial": 0,
+        "usage_crosschecked": 5,
+        "finish_length": 5,
+        "cap_rate": 0.03289473684210526,
+        "distribution": {
+          "input_tokens": {
+            "n": 152,
+            "sum": 35554,
+            "mean": 233.9078947368421,
+            "p50": 228,
+            "p90": 298,
+            "p95": 322,
+            "p99": 427,
+            "max": 428
+          },
+          "output_tokens": {
+            "n": 152,
+            "sum": 379886,
+            "mean": 2499.25,
+            "p50": 1626,
+            "p90": 5282,
+            "p95": 9928,
+            "p99": 12288,
+            "max": 12288
+          },
+          "total_tokens": {
+            "n": 152,
+            "sum": 415440,
+            "mean": 2733.157894736842,
+            "p50": 1863,
+            "p90": 5593,
+            "p95": 10211,
+            "p99": 12575,
+            "max": 12605
+          }
+        }
+      }
+    },
+    "fill_blank": {
+      "first_A": {
+        "samples": 266,
+        "requests": 266,
+        "count": 266,
+        "measured": 266,
+        "missing": 0,
+        "coverage": 1.0,
+        "input_tokens": 48622,
+        "output_tokens": 308163,
+        "total_tokens": 356785,
+        "cache_hit_tokens": 21730,
+        "prompt_eval_tokens": 26892,
+        "at_budget": 1,
+        "partial": 0,
+        "usage_crosschecked": 0,
+        "finish_length": 1,
+        "cap_rate": 0.0037593984962406013,
+        "distribution": {
+          "input_tokens": {
+            "n": 266,
+            "sum": 48622,
+            "mean": 182.78947368421052,
+            "p50": 151,
+            "p90": 337,
+            "p95": 387,
+            "p99": 635,
+            "max": 798
+          },
+          "output_tokens": {
+            "n": 266,
+            "sum": 308163,
+            "mean": 1158.5075187969924,
+            "p50": 585,
+            "p90": 2048,
+            "p95": 3701,
+            "p99": 11364,
+            "max": 12288
+          },
+          "total_tokens": {
+            "n": 266,
+            "sum": 356785,
+            "mean": 1341.296992481203,
+            "p50": 732,
+            "p90": 2240,
+            "p95": 3878,
+            "p99": 11584,
+            "max": 12683
+          }
+        }
+      },
+      "first": {
+        "samples": 266,
+        "requests": 278,
+        "count": 266,
+        "measured": 266,
+        "missing": 0,
+        "coverage": 1.0,
+        "input_tokens": 53054,
+        "output_tokens": 308294,
+        "total_tokens": 361348,
+        "cache_hit_tokens": 21730,
+        "prompt_eval_tokens": 31324,
+        "at_budget": 1,
+        "partial": 0,
+        "usage_crosschecked": 0,
+        "finish_length": 1,
+        "cap_rate": 0.0037593984962406013,
+        "distribution": {
+          "input_tokens": {
+            "n": 266,
+            "sum": 53054,
+            "mean": 199.45112781954887,
+            "p50": 152,
+            "p90": 386,
+            "p95": 491,
+            "p99": 646,
+            "max": 798
+          },
+          "output_tokens": {
+            "n": 266,
+            "sum": 308294,
+            "mean": 1159.0,
+            "p50": 585,
+            "p90": 2048,
+            "p95": 3701,
+            "p99": 11364,
+            "max": 12288
+          },
+          "total_tokens": {
+            "n": 266,
+            "sum": 361348,
+            "mean": 1358.451127819549,
+            "p50": 759,
+            "p90": 2383,
+            "p95": 3878,
+            "p99": 11584,
+            "max": 12683
+          }
+        }
+      },
+      "end_to_end": {
+        "samples": 266,
+        "requests": 295,
+        "count": 266,
+        "measured": 266,
+        "missing": 0,
+        "coverage": 1.0,
+        "input_tokens": 58366,
+        "output_tokens": 309054,
+        "total_tokens": 367420,
+        "cache_hit_tokens": 22528,
+        "prompt_eval_tokens": 35838,
+        "at_budget": 1,
+        "partial": 0,
+        "usage_crosschecked": 17,
+        "finish_length": 1,
+        "cap_rate": 0.0037593984962406013,
+        "distribution": {
+          "input_tokens": {
+            "n": 266,
+            "sum": 58366,
+            "mean": 219.42105263157896,
+            "p50": 153,
+            "p90": 401,
+            "p95": 633,
+            "p99": 831,
+            "max": 1601
+          },
+          "output_tokens": {
+            "n": 266,
+            "sum": 309054,
+            "mean": 1161.857142857143,
+            "p50": 585,
+            "p90": 2048,
+            "p95": 3701,
+            "p99": 11364,
+            "max": 12330
+          },
+          "total_tokens": {
+            "n": 266,
+            "sum": 367420,
+            "mean": 1381.2781954887218,
+            "p50": 770,
+            "p90": 2439,
+            "p95": 3878,
+            "p99": 11584,
+            "max": 13125
+          }
+        }
+      },
+      "initial_correct": 105,
+      "final_correct": 120,
+      "supplement": {
+        "samples": 17,
+        "requests": 17,
+        "count": 17,
+        "measured": 17,
+        "missing": 0,
+        "coverage": 1.0,
+        "input_tokens": 5312,
+        "output_tokens": 760,
+        "total_tokens": 6072,
+        "cache_hit_tokens": 798,
+        "prompt_eval_tokens": 4514,
+        "at_budget": 0,
+        "partial": 0,
+        "usage_crosschecked": 17,
+        "finish_length": 0,
+        "cap_rate": 0.0,
+        "distribution": {
+          "input_tokens": {
+            "n": 17,
+            "sum": 5312,
+            "mean": 312.47058823529414,
+            "p50": 376,
+            "p90": 434,
+            "p95": 803,
+            "p99": 803,
+            "max": 803
+          },
+          "output_tokens": {
+            "n": 17,
+            "sum": 760,
+            "mean": 44.705882352941174,
+            "p50": 30,
+            "p90": 69,
+            "p95": 124,
+            "p99": 124,
+            "max": 124
+          },
+          "total_tokens": {
+            "n": 17,
+            "sum": 6072,
+            "mean": 357.1764705882353,
+            "p50": 405,
+            "p90": 502,
+            "p95": 927,
+            "p99": 927,
+            "max": 927
+          }
+        }
+      },
+      "by_result": {
+        "correct": {
+          "samples": 120,
+          "requests": 131,
+          "count": 120,
+          "measured": 120,
+          "missing": 0,
+          "coverage": 1.0,
+          "input_tokens": 22388,
+          "output_tokens": 85763,
+          "total_tokens": 108151,
+          "cache_hit_tokens": 9875,
+          "prompt_eval_tokens": 12513,
+          "at_budget": 0,
+          "partial": 0,
+          "usage_crosschecked": 1,
+          "finish_length": 0,
+          "cap_rate": 0.0,
+          "distribution": {
+            "input_tokens": {
+              "n": 120,
+              "sum": 22388,
+              "mean": 186.56666666666666,
+              "p50": 147,
+              "p90": 260,
+              "p95": 509,
+              "p99": 633,
+              "max": 646
+            },
+            "output_tokens": {
+              "n": 120,
+              "sum": 85763,
+              "mean": 714.6916666666667,
+              "p50": 395,
+              "p90": 959,
+              "p95": 1549,
+              "p99": 9001,
+              "max": 11955
+            },
+            "total_tokens": {
+              "n": 120,
+              "sum": 108151,
+              "mean": 901.2583333333333,
+              "p50": 604,
+              "p90": 1228,
+              "p95": 1816,
+              "p99": 9142,
+              "max": 12224
+            }
+          }
+        },
+        "incorrect": {
+          "samples": 146,
+          "requests": 164,
+          "count": 146,
+          "measured": 146,
+          "missing": 0,
+          "coverage": 1.0,
+          "input_tokens": 35978,
+          "output_tokens": 223291,
+          "total_tokens": 259269,
+          "cache_hit_tokens": 12653,
+          "prompt_eval_tokens": 23325,
+          "at_budget": 1,
+          "partial": 0,
+          "usage_crosschecked": 16,
+          "finish_length": 1,
+          "cap_rate": 0.00684931506849315,
+          "distribution": {
+            "input_tokens": {
+              "n": 146,
+              "sum": 35978,
+              "mean": 246.42465753424656,
+              "p50": 162,
+              "p90": 407,
+              "p95": 774,
+              "p99": 863,
+              "max": 1601
+            },
+            "output_tokens": {
+              "n": 146,
+              "sum": 223291,
+              "mean": 1529.390410958904,
+              "p50": 872,
+              "p90": 3066,
+              "p95": 6337,
+              "p99": 11364,
+              "max": 12330
+            },
+            "total_tokens": {
+              "n": 146,
+              "sum": 259269,
+              "mean": 1775.8150684931506,
+              "p50": 1134,
+              "p90": 3283,
+              "p95": 6905,
+              "p99": 11584,
+              "max": 13125
+            }
+          }
+        },
+        "anomaly": {
+          "samples": 0,
+          "requests": 0,
+          "count": 0,
+          "measured": 0,
+          "missing": 0,
+          "coverage": null,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "total_tokens": 0,
+          "cache_hit_tokens": 0,
+          "prompt_eval_tokens": 0,
+          "at_budget": 0,
+          "partial": 0,
+          "usage_crosschecked": 0,
+          "finish_length": 0,
+          "cap_rate": null,
+          "distribution": {
+            "input_tokens": {
+              "n": 0
+            },
+            "output_tokens": {
+              "n": 0
+            },
+            "total_tokens": {
+              "n": 0
+            }
+          }
+        }
+      },
+      "all_measured_requests": {
+        "samples": 295,
+        "requests": 295,
+        "count": 295,
+        "measured": 295,
+        "missing": 0,
+        "coverage": 1.0,
+        "input_tokens": 58366,
+        "output_tokens": 309054,
+        "total_tokens": 367420,
+        "cache_hit_tokens": 22528,
+        "prompt_eval_tokens": 35838,
+        "at_budget": 1,
+        "partial": 0,
+        "usage_crosschecked": 17,
+        "finish_length": 1,
+        "cap_rate": 0.003389830508474576,
+        "distribution": {
+          "input_tokens": {
+            "n": 295,
+            "sum": 58366,
+            "mean": 197.8508474576271,
+            "p50": 153,
+            "p90": 378,
+            "p95": 401,
+            "p99": 774,
+            "max": 803
+          },
+          "output_tokens": {
+            "n": 295,
+            "sum": 309054,
+            "mean": 1047.6406779661017,
+            "p50": 532,
+            "p90": 1919,
+            "p95": 3504,
+            "p99": 11364,
+            "max": 12288
+          },
+          "total_tokens": {
+            "n": 295,
+            "sum": 367420,
+            "mean": 1245.4915254237287,
+            "p50": 686,
+            "p90": 2144,
+            "p95": 3727,
+            "p99": 11584,
+            "max": 12683
+          }
+        }
+      }
+    }
+  },
+  "score_sources": {
+    "first": {
+      "n": 9809,
+      "correct": 9450,
+      "by_type": {
+        "single_choice": {
+          "n": 9474,
+          "correct": 9212,
+          "accepted": 9474
+        },
+        "multiple_choice": {
+          "n": 137,
+          "correct": 133,
+          "accepted": 137
+        },
+        "fill_blank": {
+          "n": 198,
+          "correct": 105,
+          "accepted": 198
+        }
+      },
+      "accepted": 9809,
+      "incorrect": 359,
+      "extra_tokens_per_new_correct": null
+    },
+    "recovery": {
+      "n": 145,
+      "correct": 97,
+      "by_type": {
+        "single_choice": {
+          "n": 89,
+          "correct": 79,
+          "accepted": 89
+        },
+        "multiple_choice": {
+          "n": 5,
+          "correct": 4,
+          "accepted": 5
+        },
+        "fill_blank": {
+          "n": 51,
+          "correct": 14,
+          "accepted": 51
+        }
+      },
+      "accepted": 145,
+      "incorrect": 48,
+      "extra_tokens_per_new_correct": {
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0
+      }
+    },
+    "supp1": {
+      "n": 46,
+      "correct": 14,
+      "by_type": {
+        "single_choice": {
+          "n": 24,
+          "correct": 12,
+          "accepted": 24
+        },
+        "multiple_choice": {
+          "n": 5,
+          "correct": 1,
+          "accepted": 5
+        },
+        "fill_blank": {
+          "n": 17,
+          "correct": 1,
+          "accepted": 17
+        }
+      },
+      "accepted": 46,
+      "incorrect": 32,
+      "extra_tokens_per_new_correct": {
+        "input_tokens": 883.9285714285714,
+        "output_tokens": 81.21428571428571,
+        "total_tokens": 965.1428571428571
+      }
+    }
+  },
+  "cost_per_correct": {
+    "first": {
+      "input_tokens": 244.84962962962962,
+      "output_tokens": 926.7244444444444,
+      "total_tokens": 1171.5740740740741
+    },
+    "recovered": {
+      "input_tokens": 242.3618937886247,
+      "output_tokens": 917.308683356028,
+      "total_tokens": 1159.6705771446527
+    },
+    "merged": {
+      "input_tokens": 243.30132831293798,
+      "output_tokens": 916.084405396925,
+      "total_tokens": 1159.385733709863
+    },
+    "extra_per_new_correct_supplement_only": {
+      "input_tokens": 883.9285714285714,
+      "output_tokens": 81.21428571428571,
+      "total_tokens": 965.1428571428571
+    }
+  },
+  "generation_analysis": {
+    "by_question": {
+      "first_A": {
+        "samples": 10000,
+        "requests": 10000,
+        "count": 10000,
+        "measured": 9996,
+        "missing": 4,
+        "coverage": 0.9996,
+        "input_tokens": 2309397,
+        "output_tokens": 8757415,
+        "total_tokens": 11066812,
+        "cache_hit_tokens": 879269,
+        "prompt_eval_tokens": 1430128,
+        "at_budget": 24,
+        "partial": 0,
+        "usage_crosschecked": 0,
+        "finish_length": 24,
+        "cap_rate": 0.0024009603841536613,
+        "distribution": {
+          "input_tokens": {
+            "n": 9996,
+            "sum": 2309397,
+            "mean": 231.03211284513804,
+            "p50": 196,
+            "p90": 306,
+            "p95": 524,
+            "p99": 677,
+            "max": 3027
+          },
+          "output_tokens": {
+            "n": 9996,
+            "sum": 8757415,
+            "mean": 876.0919367747099,
+            "p50": 620,
+            "p90": 1371,
+            "p95": 2096,
+            "p99": 6917,
+            "max": 12288
+          },
+          "total_tokens": {
+            "n": 9996,
+            "sum": 11066812,
+            "mean": 1107.124049619848,
+            "p50": 853,
+            "p90": 1636,
+            "p95": 2387,
+            "p99": 7194,
+            "max": 12683
+          }
+        }
+      },
+      "first": {
+        "samples": 10000,
+        "requests": 10012,
+        "count": 10000,
+        "measured": 9996,
+        "missing": 4,
+        "coverage": 0.9996,
+        "input_tokens": 2313829,
+        "output_tokens": 8757546,
+        "total_tokens": 11071375,
+        "cache_hit_tokens": 879269,
+        "prompt_eval_tokens": 1434560,
+        "at_budget": 24,
+        "partial": 0,
+        "usage_crosschecked": 0,
+        "finish_length": 24,
+        "cap_rate": 0.0024009603841536613,
+        "distribution": {
+          "input_tokens": {
+            "n": 9996,
+            "sum": 2313829,
+            "mean": 231.47549019607843,
+            "p50": 196,
+            "p90": 308,
+            "p95": 524,
+            "p99": 677,
+            "max": 3027
+          },
+          "output_tokens": {
+            "n": 9996,
+            "sum": 8757546,
+            "mean": 876.1050420168067,
+            "p50": 620,
+            "p90": 1371,
+            "p95": 2096,
+            "p99": 6917,
+            "max": 12288
+          },
+          "total_tokens": {
+            "n": 9996,
+            "sum": 11071375,
+            "mean": 1107.5805322128851,
+            "p50": 853,
+            "p90": 1636,
+            "p95": 2387,
+            "p99": 7194,
+            "max": 12683
+          }
+        }
+      },
+      "end_to_end": {
+        "samples": 10000,
+        "requests": 10058,
+        "count": 10000,
+        "measured": 9996,
+        "missing": 4,
+        "coverage": 0.9996,
+        "input_tokens": 2325066,
+        "output_tokens": 8758642,
+        "total_tokens": 11083708,
+        "cache_hit_tokens": 881867,
+        "prompt_eval_tokens": 1443199,
+        "at_budget": 24,
+        "partial": 0,
+        "usage_crosschecked": 42,
+        "finish_length": 24,
+        "cap_rate": 0.0024009603841536613,
+        "distribution": {
+          "input_tokens": {
+            "n": 9996,
+            "sum": 2325066,
+            "mean": 232.59963985594237,
+            "p50": 196,
+            "p90": 315,
+            "p95": 529,
+            "p99": 683,
+            "max": 3027
+          },
+          "output_tokens": {
+            "n": 9996,
+            "sum": 8758642,
+            "mean": 876.2146858743497,
+            "p50": 620,
+            "p90": 1374,
+            "p95": 2096,
+            "p99": 6917,
+            "max": 12330
+          },
+          "total_tokens": {
+            "n": 9996,
+            "sum": 11083708,
+            "mean": 1108.814325730292,
+            "p50": 853,
+            "p90": 1641,
+            "p95": 2402,
+            "p99": 7194,
+            "max": 13125
+          }
+        }
+      }
+    },
+    "by_outcome": {
+      "first_group": {
+        "correct": {
+          "first_A": {
+            "samples": 9450,
+            "requests": 9450,
+            "count": 9450,
+            "measured": 9450,
+            "missing": 0,
+            "coverage": 1.0,
+            "input_tokens": 2162959,
+            "output_tokens": 7482971,
+            "total_tokens": 9645930,
+            "cache_hit_tokens": 832494,
+            "prompt_eval_tokens": 1330465,
+            "at_budget": 0,
+            "partial": 0,
+            "usage_crosschecked": 0,
+            "finish_length": 0,
+            "cap_rate": 0.0,
+            "distribution": {
+              "input_tokens": {
+                "n": 9450,
+                "sum": 2162959,
+                "mean": 228.88455026455026,
+                "p50": 195,
+                "p90": 293,
+                "p95": 519,
+                "p99": 662,
+                "max": 3027
+              },
+              "output_tokens": {
+                "n": 9450,
+                "sum": 7482971,
+                "mean": 791.8487830687831,
+                "p50": 609,
+                "p90": 1252,
+                "p95": 1804,
+                "p99": 4545,
+                "max": 12285
+              },
+              "total_tokens": {
+                "n": 9450,
+                "sum": 9645930,
+                "mean": 1020.7333333333333,
+                "p50": 839,
+                "p90": 1516,
+                "p95": 2066,
+                "p99": 4812,
+                "max": 12502
+              }
+            }
+          },
+          "first": {
+            "samples": 9450,
+            "requests": 9450,
+            "count": 9450,
+            "measured": 9450,
+            "missing": 0,
+            "coverage": 1.0,
+            "input_tokens": 2162959,
+            "output_tokens": 7482971,
+            "total_tokens": 9645930,
+            "cache_hit_tokens": 832494,
+            "prompt_eval_tokens": 1330465,
+            "at_budget": 0,
+            "partial": 0,
+            "usage_crosschecked": 0,
+            "finish_length": 0,
+            "cap_rate": 0.0,
+            "distribution": {
+              "input_tokens": {
+                "n": 9450,
+                "sum": 2162959,
+                "mean": 228.88455026455026,
+                "p50": 195,
+                "p90": 293,
+                "p95": 519,
+                "p99": 662,
+                "max": 3027
+              },
+              "output_tokens": {
+                "n": 9450,
+                "sum": 7482971,
+                "mean": 791.8487830687831,
+                "p50": 609,
+                "p90": 1252,
+                "p95": 1804,
+                "p99": 4545,
+                "max": 12285
+              },
+              "total_tokens": {
+                "n": 9450,
+                "sum": 9645930,
+                "mean": 1020.7333333333333,
+                "p50": 839,
+                "p90": 1516,
+                "p95": 2066,
+                "p99": 4812,
+                "max": 12502
+              }
+            }
+          },
+          "end_to_end": {
+            "samples": 9450,
+            "requests": 9450,
+            "count": 9450,
+            "measured": 9450,
+            "missing": 0,
+            "coverage": 1.0,
+            "input_tokens": 2162959,
+            "output_tokens": 7482971,
+            "total_tokens": 9645930,
+            "cache_hit_tokens": 832494,
+            "prompt_eval_tokens": 1330465,
+            "at_budget": 0,
+            "partial": 0,
+            "usage_crosschecked": 0,
+            "finish_length": 0,
+            "cap_rate": 0.0,
+            "distribution": {
+              "input_tokens": {
+                "n": 9450,
+                "sum": 2162959,
+                "mean": 228.88455026455026,
+                "p50": 195,
+                "p90": 293,
+                "p95": 519,
+                "p99": 662,
+                "max": 3027
+              },
+              "output_tokens": {
+                "n": 9450,
+                "sum": 7482971,
+                "mean": 791.8487830687831,
+                "p50": 609,
+                "p90": 1252,
+                "p95": 1804,
+                "p99": 4545,
+                "max": 12285
+              },
+              "total_tokens": {
+                "n": 9450,
+                "sum": 9645930,
+                "mean": 1020.7333333333333,
+                "p50": 839,
+                "p90": 1516,
+                "p95": 2066,
+                "p99": 4812,
+                "max": 12502
+              }
+            }
+          }
+        },
+        "incorrect": {
+          "first_A": {
+            "samples": 359,
+            "requests": 359,
+            "count": 359,
+            "measured": 359,
+            "missing": 0,
+            "coverage": 1.0,
+            "input_tokens": 97802,
+            "output_tokens": 577150,
+            "total_tokens": 674952,
+            "cache_hit_tokens": 30953,
+            "prompt_eval_tokens": 66849,
+            "at_budget": 0,
+            "partial": 0,
+            "usage_crosschecked": 0,
+            "finish_length": 0,
+            "cap_rate": 0.0,
+            "distribution": {
+              "input_tokens": {
+                "n": 359,
+                "sum": 97802,
+                "mean": 272.42896935933146,
+                "p50": 205,
+                "p90": 532,
+                "p95": 615,
+                "p99": 965,
+                "max": 2741
+              },
+              "output_tokens": {
+                "n": 359,
+                "sum": 577150,
+                "mean": 1607.6601671309193,
+                "p50": 859,
+                "p90": 3297,
+                "p95": 6671,
+                "p99": 11170,
+                "max": 12211
+              },
+              "total_tokens": {
+                "n": 359,
+                "sum": 674952,
+                "mean": 1880.0891364902507,
+                "p50": 1189,
+                "p90": 3714,
+                "p95": 6824,
+                "p99": 11526,
+                "max": 12509
+              }
+            }
+          },
+          "first": {
+            "samples": 359,
+            "requests": 359,
+            "count": 359,
+            "measured": 359,
+            "missing": 0,
+            "coverage": 1.0,
+            "input_tokens": 97802,
+            "output_tokens": 577150,
+            "total_tokens": 674952,
+            "cache_hit_tokens": 30953,
+            "prompt_eval_tokens": 66849,
+            "at_budget": 0,
+            "partial": 0,
+            "usage_crosschecked": 0,
+            "finish_length": 0,
+            "cap_rate": 0.0,
+            "distribution": {
+              "input_tokens": {
+                "n": 359,
+                "sum": 97802,
+                "mean": 272.42896935933146,
+                "p50": 205,
+                "p90": 532,
+                "p95": 615,
+                "p99": 965,
+                "max": 2741
+              },
+              "output_tokens": {
+                "n": 359,
+                "sum": 577150,
+                "mean": 1607.6601671309193,
+                "p50": 859,
+                "p90": 3297,
+                "p95": 6671,
+                "p99": 11170,
+                "max": 12211
+              },
+              "total_tokens": {
+                "n": 359,
+                "sum": 674952,
+                "mean": 1880.0891364902507,
+                "p50": 1189,
+                "p90": 3714,
+                "p95": 6824,
+                "p99": 11526,
+                "max": 12509
+              }
+            }
+          },
+          "end_to_end": {
+            "samples": 359,
+            "requests": 359,
+            "count": 359,
+            "measured": 359,
+            "missing": 0,
+            "coverage": 1.0,
+            "input_tokens": 97802,
+            "output_tokens": 577150,
+            "total_tokens": 674952,
+            "cache_hit_tokens": 30953,
+            "prompt_eval_tokens": 66849,
+            "at_budget": 0,
+            "partial": 0,
+            "usage_crosschecked": 0,
+            "finish_length": 0,
+            "cap_rate": 0.0,
+            "distribution": {
+              "input_tokens": {
+                "n": 359,
+                "sum": 97802,
+                "mean": 272.42896935933146,
+                "p50": 205,
+                "p90": 532,
+                "p95": 615,
+                "p99": 965,
+                "max": 2741
+              },
+              "output_tokens": {
+                "n": 359,
+                "sum": 577150,
+                "mean": 1607.6601671309193,
+                "p50": 859,
+                "p90": 3297,
+                "p95": 6671,
+                "p99": 11170,
+                "max": 12211
+              },
+              "total_tokens": {
+                "n": 359,
+                "sum": 674952,
+                "mean": 1880.0891364902507,
+                "p50": 1189,
+                "p90": 3714,
+                "p95": 6824,
+                "p99": 11526,
+                "max": 12509
+              }
+            }
+          }
+        },
+        "anomaly": {
+          "first_A": {
+            "samples": 191,
+            "requests": 191,
+            "count": 191,
+            "measured": 187,
+            "missing": 4,
+            "coverage": 0.9790575916230366,
+            "input_tokens": 48636,
+            "output_tokens": 697294,
+            "total_tokens": 745930,
+            "cache_hit_tokens": 15822,
+            "prompt_eval_tokens": 32814,
+            "at_budget": 24,
+            "partial": 0,
+            "usage_crosschecked": 0,
+            "finish_length": 24,
+            "cap_rate": 0.12834224598930483,
+            "distribution": {
+              "input_tokens": {
+                "n": 187,
+                "sum": 48636,
+                "mean": 260.0855614973262,
+                "p50": 209,
+                "p90": 401,
+                "p95": 571,
+                "p99": 798,
+                "max": 2402
+              },
+              "output_tokens": {
+                "n": 187,
+                "sum": 697294,
+                "mean": 3728.8449197860964,
+                "p50": 1320,
+                "p90": 12288,
+                "p95": 12288,
+                "p99": 12288,
+                "max": 12288
+              },
+              "total_tokens": {
+                "n": 187,
+                "sum": 745930,
+                "mean": 3988.9304812834225,
+                "p50": 1625,
+                "p90": 12469,
+                "p95": 12562,
+                "p99": 12663,
+                "max": 12683
+              }
+            }
+          },
+          "first": {
+            "samples": 191,
+            "requests": 203,
+            "count": 191,
+            "measured": 187,
+            "missing": 4,
+            "coverage": 0.9790575916230366,
+            "input_tokens": 53068,
+            "output_tokens": 697425,
+            "total_tokens": 750493,
+            "cache_hit_tokens": 15822,
+            "prompt_eval_tokens": 37246,
+            "at_budget": 24,
+            "partial": 0,
+            "usage_crosschecked": 0,
+            "finish_length": 24,
+            "cap_rate": 0.12834224598930483,
+            "distribution": {
+              "input_tokens": {
+                "n": 187,
+                "sum": 53068,
+                "mean": 283.7860962566845,
+                "p50": 217,
+                "p90": 504,
+                "p95": 575,
+                "p99": 798,
+                "max": 2402
+              },
+              "output_tokens": {
+                "n": 187,
+                "sum": 697425,
+                "mean": 3729.5454545454545,
+                "p50": 1320,
+                "p90": 12288,
+                "p95": 12288,
+                "p99": 12288,
+                "max": 12288
+              },
+              "total_tokens": {
+                "n": 187,
+                "sum": 750493,
+                "mean": 4013.331550802139,
+                "p50": 1625,
+                "p90": 12469,
+                "p95": 12562,
+                "p99": 12663,
+                "max": 12683
+              }
+            }
+          },
+          "end_to_end": {
+            "samples": 191,
+            "requests": 249,
+            "count": 191,
+            "measured": 187,
+            "missing": 4,
+            "coverage": 0.9790575916230366,
+            "input_tokens": 64305,
+            "output_tokens": 698521,
+            "total_tokens": 762826,
+            "cache_hit_tokens": 18420,
+            "prompt_eval_tokens": 45885,
+            "at_budget": 24,
+            "partial": 0,
+            "usage_crosschecked": 42,
+            "finish_length": 24,
+            "cap_rate": 0.12834224598930483,
+            "distribution": {
+              "input_tokens": {
+                "n": 187,
+                "sum": 64305,
+                "mean": 343.8770053475936,
+                "p50": 250,
+                "p90": 611,
+                "p95": 767,
+                "p99": 1601,
+                "max": 2402
+              },
+              "output_tokens": {
+                "n": 187,
+                "sum": 698521,
+                "mean": 3735.4064171122996,
+                "p50": 1350,
+                "p90": 12299,
+                "p95": 12302,
+                "p99": 12316,
+                "max": 12330
+              },
+              "total_tokens": {
+                "n": 187,
+                "sum": 762826,
+                "mean": 4079.2834224598932,
+                "p50": 1806,
+                "p90": 12662,
+                "p95": 12852,
+                "p99": 13050,
+                "max": 13125
+              }
+            }
+          }
+        }
+      },
+      "final_group": {
+        "correct": {
+          "first_A": {
+            "samples": 9561,
+            "requests": 9561,
+            "count": 9561,
+            "measured": 9558,
+            "missing": 3,
+            "coverage": 0.9996862252902416,
+            "input_tokens": 2189716,
+            "output_tokens": 7812036,
+            "total_tokens": 10001752,
+            "cache_hit_tokens": 841720,
+            "prompt_eval_tokens": 1347996,
+            "at_budget": 10,
+            "partial": 0,
+            "usage_crosschecked": 0,
+            "finish_length": 10,
+            "cap_rate": 0.0010462439840970914,
+            "distribution": {
+              "input_tokens": {
+                "n": 9558,
+                "sum": 2189716,
+                "mean": 229.09771918811467,
+                "p50": 195,
+                "p90": 294,
+                "p95": 519,
+                "p99": 662,
+                "max": 3027
+              },
+              "output_tokens": {
+                "n": 9558,
+                "sum": 7812036,
+                "mean": 817.3295668549906,
+                "p50": 611,
+                "p90": 1291,
+                "p95": 1876,
+                "p99": 5135,
+                "max": 12288
+              },
+              "total_tokens": {
+                "n": 9558,
+                "sum": 10001752,
+                "mean": 1046.4272860431051,
+                "p50": 842,
+                "p90": 1546,
+                "p95": 2149,
+                "p99": 5357,
+                "max": 12663
+              }
+            }
+          },
+          "first": {
+            "samples": 9561,
+            "requests": 9571,
+            "count": 9561,
+            "measured": 9558,
+            "missing": 3,
+            "coverage": 0.9996862252902416,
+            "input_tokens": 2193402,
+            "output_tokens": 7812144,
+            "total_tokens": 10005546,
+            "cache_hit_tokens": 841720,
+            "prompt_eval_tokens": 1351682,
+            "at_budget": 10,
+            "partial": 0,
+            "usage_crosschecked": 0,
+            "finish_length": 10,
+            "cap_rate": 0.0010462439840970914,
+            "distribution": {
+              "input_tokens": {
+                "n": 9558,
+                "sum": 2193402,
+                "mean": 229.48336472065284,
+                "p50": 196,
+                "p90": 296,
+                "p95": 520,
+                "p99": 662,
+                "max": 3027
+              },
+              "output_tokens": {
+                "n": 9558,
+                "sum": 7812144,
+                "mean": 817.3408662900189,
+                "p50": 611,
+                "p90": 1291,
+                "p95": 1876,
+                "p99": 5135,
+                "max": 12288
+              },
+              "total_tokens": {
+                "n": 9558,
+                "sum": 10005546,
+                "mean": 1046.8242310106716,
+                "p50": 842,
+                "p90": 1546,
+                "p95": 2153,
+                "p99": 5357,
+                "max": 12663
+              }
+            }
+          },
+          "end_to_end": {
+            "samples": 9561,
+            "requests": 9585,
+            "count": 9561,
+            "measured": 9558,
+            "missing": 3,
+            "coverage": 0.9996862252902416,
+            "input_tokens": 2196013,
+            "output_tokens": 7812298,
+            "total_tokens": 10008311,
+            "cache_hit_tokens": 842486,
+            "prompt_eval_tokens": 1353527,
+            "at_budget": 10,
+            "partial": 0,
+            "usage_crosschecked": 11,
+            "finish_length": 10,
+            "cap_rate": 0.0010462439840970914,
+            "distribution": {
+              "input_tokens": {
+                "n": 9558,
+                "sum": 2196013,
+                "mean": 229.7565390249006,
+                "p50": 196,
+                "p90": 298,
+                "p95": 520,
+                "p99": 664,
+                "max": 3027
+              },
+              "output_tokens": {
+                "n": 9558,
+                "sum": 7812298,
+                "mean": 817.3569784473739,
+                "p50": 611,
+                "p90": 1291,
+                "p95": 1876,
+                "p99": 5135,
+                "max": 12306
+              },
+              "total_tokens": {
+                "n": 9558,
+                "sum": 10008311,
+                "mean": 1047.1135174722745,
+                "p50": 842,
+                "p90": 1546,
+                "p95": 2153,
+                "p99": 5357,
+                "max": 13050
+              }
+            }
+          }
+        },
+        "incorrect": {
+          "first_A": {
+            "samples": 439,
+            "requests": 439,
+            "count": 439,
+            "measured": 438,
+            "missing": 1,
+            "coverage": 0.9977220956719818,
+            "input_tokens": 119681,
+            "output_tokens": 945379,
+            "total_tokens": 1065060,
+            "cache_hit_tokens": 37549,
+            "prompt_eval_tokens": 82132,
+            "at_budget": 14,
+            "partial": 0,
+            "usage_crosschecked": 0,
+            "finish_length": 14,
+            "cap_rate": 0.0319634703196347,
+            "distribution": {
+              "input_tokens": {
+                "n": 438,
+                "sum": 119681,
+                "mean": 273.24429223744295,
+                "p50": 208,
+                "p90": 511,
+                "p95": 612,
+                "p99": 911,
+                "max": 2741
+              },
+              "output_tokens": {
+                "n": 438,
+                "sum": 945379,
+                "mean": 2158.3995433789955,
+                "p50": 968,
+                "p90": 6671,
+                "p95": 11073,
+                "p99": 12288,
+                "max": 12288
+              },
+              "total_tokens": {
+                "n": 438,
+                "sum": 1065060,
+                "mean": 2431.6438356164385,
+                "p50": 1285,
+                "p90": 6906,
+                "p95": 11303,
+                "p99": 12570,
+                "max": 12683
+              }
+            }
+          },
+          "first": {
+            "samples": 439,
+            "requests": 441,
+            "count": 439,
+            "measured": 438,
+            "missing": 1,
+            "coverage": 0.9977220956719818,
+            "input_tokens": 120427,
+            "output_tokens": 945402,
+            "total_tokens": 1065829,
+            "cache_hit_tokens": 37549,
+            "prompt_eval_tokens": 82878,
+            "at_budget": 14,
+            "partial": 0,
+            "usage_crosschecked": 0,
+            "finish_length": 14,
+            "cap_rate": 0.0319634703196347,
+            "distribution": {
+              "input_tokens": {
+                "n": 438,
+                "sum": 120427,
+                "mean": 274.9474885844749,
+                "p50": 208,
+                "p90": 520,
+                "p95": 612,
+                "p99": 911,
+                "max": 2741
+              },
+              "output_tokens": {
+                "n": 438,
+                "sum": 945402,
+                "mean": 2158.4520547945203,
+                "p50": 968,
+                "p90": 6671,
+                "p95": 11073,
+                "p99": 12288,
+                "max": 12288
+              },
+              "total_tokens": {
+                "n": 438,
+                "sum": 1065829,
+                "mean": 2433.3995433789955,
+                "p50": 1285,
+                "p90": 6906,
+                "p95": 11303,
+                "p99": 12570,
+                "max": 12683
+              }
+            }
+          },
+          "end_to_end": {
+            "samples": 439,
+            "requests": 473,
+            "count": 439,
+            "measured": 438,
+            "missing": 1,
+            "coverage": 0.9977220956719818,
+            "input_tokens": 129053,
+            "output_tokens": 946344,
+            "total_tokens": 1075397,
+            "cache_hit_tokens": 39381,
+            "prompt_eval_tokens": 89672,
+            "at_budget": 14,
+            "partial": 0,
+            "usage_crosschecked": 31,
+            "finish_length": 14,
+            "cap_rate": 0.0319634703196347,
+            "distribution": {
+              "input_tokens": {
+                "n": 438,
+                "sum": 129053,
+                "mean": 294.6415525114155,
+                "p50": 213,
+                "p90": 560,
+                "p95": 681,
+                "p99": 965,
+                "max": 2741
+              },
+              "output_tokens": {
+                "n": 438,
+                "sum": 946344,
+                "mean": 2160.6027397260273,
+                "p50": 968,
+                "p90": 6671,
+                "p95": 11096,
+                "p99": 12305,
+                "max": 12330
+              },
+              "total_tokens": {
+                "n": 438,
+                "sum": 1075397,
+                "mean": 2455.244292237443,
+                "p50": 1291,
+                "p90": 6906,
+                "p95": 11421,
+                "p99": 12857,
+                "max": 13125
+              }
+            }
+          }
+        },
+        "anomaly": {
+          "first_A": {
+            "samples": 0,
+            "requests": 0,
+            "count": 0,
+            "measured": 0,
+            "missing": 0,
+            "coverage": null,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "total_tokens": 0,
+            "cache_hit_tokens": 0,
+            "prompt_eval_tokens": 0,
+            "at_budget": 0,
+            "partial": 0,
+            "usage_crosschecked": 0,
+            "finish_length": 0,
+            "cap_rate": null,
+            "distribution": {
+              "input_tokens": {
+                "n": 0
+              },
+              "output_tokens": {
+                "n": 0
+              },
+              "total_tokens": {
+                "n": 0
+              }
+            }
+          },
+          "first": {
+            "samples": 0,
+            "requests": 0,
+            "count": 0,
+            "measured": 0,
+            "missing": 0,
+            "coverage": null,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "total_tokens": 0,
+            "cache_hit_tokens": 0,
+            "prompt_eval_tokens": 0,
+            "at_budget": 0,
+            "partial": 0,
+            "usage_crosschecked": 0,
+            "finish_length": 0,
+            "cap_rate": null,
+            "distribution": {
+              "input_tokens": {
+                "n": 0
+              },
+              "output_tokens": {
+                "n": 0
+              },
+              "total_tokens": {
+                "n": 0
+              }
+            }
+          },
+          "end_to_end": {
+            "samples": 0,
+            "requests": 0,
+            "count": 0,
+            "measured": 0,
+            "missing": 0,
+            "coverage": null,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "total_tokens": 0,
+            "cache_hit_tokens": 0,
+            "prompt_eval_tokens": 0,
+            "at_budget": 0,
+            "partial": 0,
+            "usage_crosschecked": 0,
+            "finish_length": 0,
+            "cap_rate": null,
+            "distribution": {
+              "input_tokens": {
+                "n": 0
+              },
+              "output_tokens": {
+                "n": 0
+              },
+              "total_tokens": {
+                "n": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    "output_histogram": {
+      "initial_A": [
+        {
+          "lo": 0,
+          "hi_exclusive": 64,
+          "count": 0
+        },
+        {
+          "lo": 64,
+          "hi_exclusive": 128,
+          "count": 1
+        },
+        {
+          "lo": 128,
+          "hi_exclusive": 256,
+          "count": 189
+        },
+        {
+          "lo": 256,
+          "hi_exclusive": 512,
+          "count": 3259
+        },
+        {
+          "lo": 512,
+          "hi_exclusive": 1024,
+          "count": 4855
+        },
+        {
+          "lo": 1024,
+          "hi_exclusive": 2048,
+          "count": 1175
+        },
+        {
+          "lo": 2048,
+          "hi_exclusive": 4096,
+          "count": 321
+        },
+        {
+          "lo": 4096,
+          "hi_exclusive": 8192,
+          "count": 118
+        },
+        {
+          "lo": 8192,
+          "hi_exclusive": 12288,
+          "count": 54
+        },
+        {
+          "lo": 12288,
+          "hi_exclusive": 16384,
+          "count": 24
+        },
+        {
+          "lo": 16384,
+          "hi_exclusive": 24576,
+          "count": 0
+        },
+        {
+          "lo": 24576,
+          "hi_exclusive": 36864,
+          "count": 0
+        },
+        {
+          "lo": 36864,
+          "hi_exclusive": null,
+          "count": 0
+        }
+      ],
+      "end_to_end": [
+        {
+          "lo": 0,
+          "hi_exclusive": 64,
+          "count": 0
+        },
+        {
+          "lo": 64,
+          "hi_exclusive": 128,
+          "count": 1
+        },
+        {
+          "lo": 128,
+          "hi_exclusive": 256,
+          "count": 188
+        },
+        {
+          "lo": 256,
+          "hi_exclusive": 512,
+          "count": 3260
+        },
+        {
+          "lo": 512,
+          "hi_exclusive": 1024,
+          "count": 4855
+        },
+        {
+          "lo": 1024,
+          "hi_exclusive": 2048,
+          "count": 1175
+        },
+        {
+          "lo": 2048,
+          "hi_exclusive": 4096,
+          "count": 321
+        },
+        {
+          "lo": 4096,
+          "hi_exclusive": 8192,
+          "count": 118
+        },
+        {
+          "lo": 8192,
+          "hi_exclusive": 12288,
+          "count": 54
+        },
+        {
+          "lo": 12288,
+          "hi_exclusive": 16384,
+          "count": 24
+        },
+        {
+          "lo": 16384,
+          "hi_exclusive": 24576,
+          "count": 0
+        },
+        {
+          "lo": 24576,
+          "hi_exclusive": 36864,
+          "count": 0
+        },
+        {
+          "lo": 36864,
+          "hi_exclusive": null,
+          "count": 0
+        }
+      ]
+    },
+    "capped_question_count": 24,
+    "capped_question_rate": 0.0024,
+    "output_tokens_per_second_over_two_windows": 53.080733366556984
+  },
+  "hashes": {
+    "original_7333_prefix_verified": true,
+    "missing_token_records": 4,
+    "questions": 10000,
+    "receipt": "b4670abdd986dd9e72670481b22cd9f8dc4abc1b206cf75580f6cb62b434951d",
+    "dataset": "72548a0cfd958e35fed726436468e273ac6e8103f9da7f42f577550dca43b5d7",
+    "original_unchanged": 9809,
+    "anomalies": 191,
+    "verified_source_spans": 145,
+    "verified_stream_timings": 10008,
+    "supplement_requests": 46,
+    "supplement_ids": 46,
+    "formula_literal_repairs": 0,
+    "requests": 10058,
+    "total_by_phase": {
+      "a_solve": {
+        "n": 10000,
+        "count_cap": 24
+      },
+      "b_submit": {
+        "n": 12,
+        "count_cap": 0
+      },
+      "supp1": {
+        "n": 46,
+        "count_cap": 0
+      }
+    },
+    "first_archive_sha256": "65bea7ba05c2e2f308078f106e01c2a538a814a54c2c7be773d2532cdef34d08",
+    "supp_archive_sha256": "62ac990cb29b4e46e88115deb75b562dab43a6e20a8f12bd9d2ae88865a0ebc1",
+    "request_csv_sha256": "00b126a7e8d1ef018c29b5ef558136f34e7be160758beba0aa30d59a398378d6",
+    "question_csv_sha256": "f2fa9d0d872df3ce8513f2d03170e861e56f0ac8764c0d03e6e40eeb7589a783",
+    "scored_rows_independently_verified": 30000,
+    "question_order_and_hash_match": true,
+    "original_scores_unchanged": true,
+    "new_model_requests_for_analysis": 0,
+    "raw_event_sha256": "38bb675fe970ffb11de87bd0c085cafc5ea9476e922de41c1d291ddf7d858004",
+    "stream_sha256": "2aaecc98b9cf8686cdb4e9ff99dc634abfc82af785817142afba33e7852b60b8",
+    "supplement_archive_sha256": "62ac990cb29b4e46e88115deb75b562dab43a6e20a8f12bd9d2ae88865a0ebc1"
+  }
+}

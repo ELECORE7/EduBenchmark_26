@@ -1,0 +1,676 @@
+{
+  "schema": "edubench-v21-off-results-27b-v1",
+  "model": {
+    "model": "Qwen3.5-27B",
+    "quantization": "Q4_K_M",
+    "thinking": "off",
+    "shuffle": false,
+    "backend_build": "b11669-620d2225c",
+    "weight_sha256": "84b5f7f112156d63836a01a69dc3f11a6ba63b10a23b8ca7a7efaf52d5a2d806"
+  },
+  "dataset": {
+    "split": "test",
+    "count": 10000,
+    "blind_sha256": "72548a0cfd958e35fed726436468e273ac6e8103f9da7f42f577550dca43b5d7",
+    "source_sha256": "486d82f801be6f7b8cd270f513a50c512e235ced7363eb884c61c26f89808285"
+  },
+  "deployment": {
+    "backend": "b11669-620d2225c",
+    "kit_commit": "05aff2256fa5beb42d1618451b4e63f3aceb9c12",
+    "scoring_commit": "b745c58e259c46c1923ea777764728562dfa0f02",
+    "scorer_sha256": "9a1e1e24f64eadf378b860cbab51009e905148d92de806f94e28d65b85c2db44",
+    "hardware": [
+      "RTX 4090 D 24GB",
+      "RTX 4090 24GB"
+    ],
+    "resume_after": 7333,
+    "official_starts": [
+      "2026-12-21T01:23:48.736Z",
+      "2026-12-21T04:56:52.956Z",
+      "2026-12-22T12:49:11.984Z"
+    ],
+    "last_segment_wall_ms": 37364975.202291995,
+    "first_span_including_interruptions_s": 164940.581,
+    "times": {
+      "first_start": "2026-12-21T01:24:23.826Z",
+      "first_end": "2026-12-22T23:13:24.407Z",
+      "retest_start": "2026-12-22T23:18:09.186133+00:00",
+      "retest_end": "2026-12-22T23:19:15.424830+00:00"
+    },
+    "sampling": {
+      "id": "frozen_b",
+      "label": "Frozen Config B (Qwen3.5 Off/High single-variable comparison)",
+      "temperature": 1,
+      "top_p": 0.95,
+      "top_k": 20,
+      "min_p": 0,
+      "presence_penalty": 1.5
+    },
+    "concurrency": 2,
+    "ctx_per_slot": 16384,
+    "phase_b": "active",
+    "caps": [
+      12288,
+      64
+    ],
+    "thinking": "off",
+    "shuffle": false,
+    "optional_dependencies_on_new_host": "omitted, locked offline install",
+    "selftest": 329,
+    "interrupt_mock": 16,
+    "kit": "v21",
+    "scoring_repo_commit": "b745c58e259c46c1923ea777764728562dfa0f02",
+    "score_ts_sha256": "9a1e1e24f64eadf378b860cbab51009e905148d92de806f94e28d65b85c2db44",
+    "scoring": "fill-width-trim-v1",
+    "math_equivalence": false,
+    "parallel": 2,
+    "max_tokens": {
+      "A": 12288,
+      "B": 64
+    },
+    "wall_seconds_first_events": 164940.581,
+    "first_valid_qps": 0.05946990086084394,
+    "first_qps": 0.06062789362916091,
+    "official_wall_ms": 37364975.202291995,
+    "supplement_span_seconds": 66.238697
+  },
+  "original_v21": {
+    "run_id": "westb-qwen3.5-27b-off-01",
+    "source_sha256": "d3d2f68013e786f7820fc8b76e96c1fe9ddb5fa4f167f68b21ef4fca06e93cc2",
+    "scored_sha256": "264310202e79546633c4a012b46d0221eb1112c13edb112354b066af3339c612",
+    "file": "Predictions_qwen3.5-27b_westb-qwen3.5-27b-off-01.json",
+    "summary": {
+      "expected": 10000,
+      "attempted": 10000,
+      "valid": 9809,
+      "correct": 9450,
+      "incorrect": 359,
+      "anomalies": 191,
+      "accuracy": 0.9634009583035987,
+      "coverage": 0.9809,
+      "anomaly_rate": 0.0191,
+      "anomaly_by_reason": {
+        "missing_prediction": 0,
+        "not_attempted": 0,
+        "request_failed": 4,
+        "parse_error": 186,
+        "invalid_format": 1
+      },
+      "macro_by_type": 0.8244837720922095,
+      "by_type": {
+        "single_choice": {
+          "expected": 9587,
+          "attempted": 9587,
+          "valid": 9474,
+          "correct": 9212,
+          "incorrect": 262,
+          "anomalies": 113,
+          "accuracy": 0.9723453662655689,
+          "coverage": 0.9882132053822885,
+          "anomaly_rate": 0.011786794617711484,
+          "anomaly_by_reason": {
+            "missing_prediction": 0,
+            "not_attempted": 0,
+            "request_failed": 4,
+            "parse_error": 109,
+            "invalid_format": 0
+          }
+        },
+        "multiple_choice": {
+          "expected": 147,
+          "attempted": 147,
+          "valid": 137,
+          "correct": 133,
+          "incorrect": 4,
+          "anomalies": 10,
+          "accuracy": 0.9708029197080292,
+          "coverage": 0.9319727891156463,
+          "anomaly_rate": 0.06802721088435375,
+          "anomaly_by_reason": {
+            "missing_prediction": 0,
+            "not_attempted": 0,
+            "request_failed": 0,
+            "parse_error": 10,
+            "invalid_format": 0
+          }
+        },
+        "fill_blank": {
+          "expected": 266,
+          "attempted": 266,
+          "valid": 198,
+          "correct": 105,
+          "incorrect": 93,
+          "anomalies": 68,
+          "accuracy": 0.5303030303030303,
+          "coverage": 0.7443609022556391,
+          "anomaly_rate": 0.2556390977443609,
+          "anomaly_by_reason": {
+            "missing_prediction": 0,
+            "not_attempted": 0,
+            "request_failed": 0,
+            "parse_error": 67,
+            "invalid_format": 1
+          }
+        }
+      },
+      "by_school_stage": {
+        "初中": {
+          "expected": 3734,
+          "correct": 3614,
+          "valid": 3689,
+          "accuracy": 0.9796692870696666
+        },
+        "高中": {
+          "expected": 6266,
+          "correct": 5836,
+          "valid": 6120,
+          "accuracy": 0.9535947712418301
+        }
+      },
+      "by_subject": {
+        "化学": {
+          "expected": 1486,
+          "correct": 1413,
+          "valid": 1467,
+          "accuracy": 0.9631901840490797
+        },
+        "历史": {
+          "expected": 2204,
+          "correct": 2134,
+          "valid": 2191,
+          "accuracy": 0.9739844819717024
+        },
+        "地理": {
+          "expected": 205,
+          "correct": 203,
+          "valid": 204,
+          "accuracy": 0.9950980392156863
+        },
+        "数学": {
+          "expected": 3092,
+          "correct": 2868,
+          "valid": 2994,
+          "accuracy": 0.9579158316633266
+        },
+        "物理": {
+          "expected": 595,
+          "correct": 581,
+          "valid": 588,
+          "accuracy": 0.9880952380952381
+        },
+        "生物": {
+          "expected": 1093,
+          "correct": 1036,
+          "valid": 1081,
+          "accuracy": 0.9583718778908418
+        },
+        "英语": {
+          "expected": 837,
+          "correct": 736,
+          "valid": 799,
+          "accuracy": 0.9211514392991239
+        },
+        "道德与法治": {
+          "expected": 488,
+          "correct": 479,
+          "valid": 485,
+          "accuracy": 0.9876288659793815
+        }
+      }
+    },
+    "scoring_config_sha256": "bad348d3bb15d2301bf65744fdf48311cbd66eebec471c6aede667327f6755e0",
+    "correct_over_all": 0.945
+  },
+  "offline_recovery": {
+    "run_id": "westb-qwen3.5-27b-off-01-supp01-recovered",
+    "source_sha256": "6982389837d7cc55efbb7072ae0c88da5b5f46c6018913381567a6424b7a4506",
+    "scored_sha256": "7b1f54cb922a78007e5bd84916a4091de93c73a0f194cc48de9e0080190e0b7e",
+    "file": "Predictions_qwen3.5-27b_recovered.json",
+    "summary": {
+      "expected": 10000,
+      "attempted": 10000,
+      "valid": 9954,
+      "correct": 9547,
+      "incorrect": 407,
+      "anomalies": 46,
+      "accuracy": 0.9591119148081173,
+      "coverage": 0.9954,
+      "anomaly_rate": 0.0046,
+      "anomaly_by_reason": {
+        "missing_prediction": 0,
+        "not_attempted": 0,
+        "request_failed": 4,
+        "parse_error": 42,
+        "invalid_format": 0
+      },
+      "macro_by_type": 0.8047524739165725,
+      "by_type": {
+        "single_choice": {
+          "expected": 9587,
+          "attempted": 9587,
+          "valid": 9563,
+          "correct": 9291,
+          "incorrect": 272,
+          "anomalies": 24,
+          "accuracy": 0.9715570427690056,
+          "coverage": 0.9974966099926984,
+          "anomaly_rate": 0.002503390007301554,
+          "anomaly_by_reason": {
+            "missing_prediction": 0,
+            "not_attempted": 0,
+            "request_failed": 4,
+            "parse_error": 20,
+            "invalid_format": 0
+          }
+        },
+        "multiple_choice": {
+          "expected": 147,
+          "attempted": 147,
+          "valid": 142,
+          "correct": 137,
+          "incorrect": 5,
+          "anomalies": 5,
+          "accuracy": 0.9647887323943662,
+          "coverage": 0.9659863945578231,
+          "anomaly_rate": 0.034013605442176874,
+          "anomaly_by_reason": {
+            "missing_prediction": 0,
+            "not_attempted": 0,
+            "request_failed": 0,
+            "parse_error": 5,
+            "invalid_format": 0
+          }
+        },
+        "fill_blank": {
+          "expected": 266,
+          "attempted": 266,
+          "valid": 249,
+          "correct": 119,
+          "incorrect": 130,
+          "anomalies": 17,
+          "accuracy": 0.4779116465863454,
+          "coverage": 0.9360902255639098,
+          "anomaly_rate": 0.06390977443609022,
+          "anomaly_by_reason": {
+            "missing_prediction": 0,
+            "not_attempted": 0,
+            "request_failed": 0,
+            "parse_error": 17,
+            "invalid_format": 0
+          }
+        }
+      },
+      "by_school_stage": {
+        "初中": {
+          "expected": 3734,
+          "correct": 3645,
+          "valid": 3725,
+          "accuracy": 0.978523489932886
+        },
+        "高中": {
+          "expected": 6266,
+          "correct": 5902,
+          "valid": 6229,
+          "accuracy": 0.9475036121367796
+        }
+      },
+      "by_subject": {
+        "化学": {
+          "expected": 1486,
+          "correct": 1421,
+          "valid": 1477,
+          "accuracy": 0.9620853080568721
+        },
+        "历史": {
+          "expected": 2204,
+          "correct": 2147,
+          "valid": 2204,
+          "accuracy": 0.9741379310344828
+        },
+        "地理": {
+          "expected": 205,
+          "correct": 204,
+          "valid": 205,
+          "accuracy": 0.9951219512195122
+        },
+        "数学": {
+          "expected": 3092,
+          "correct": 2920,
+          "valid": 3070,
+          "accuracy": 0.9511400651465798
+        },
+        "物理": {
+          "expected": 595,
+          "correct": 584,
+          "valid": 592,
+          "accuracy": 0.9864864864864865
+        },
+        "生物": {
+          "expected": 1093,
+          "correct": 1045,
+          "valid": 1091,
+          "accuracy": 0.9578368469294225
+        },
+        "英语": {
+          "expected": 837,
+          "correct": 744,
+          "valid": 827,
+          "accuracy": 0.8996372430471584
+        },
+        "道德与法治": {
+          "expected": 488,
+          "correct": 482,
+          "valid": 488,
+          "accuracy": 0.9877049180327869
+        }
+      }
+    },
+    "scoring_config_sha256": "bad348d3bb15d2301bf65744fdf48311cbd66eebec471c6aede667327f6755e0",
+    "correct_over_all": 0.9547
+  },
+  "supplemental_merge": {
+    "run_id": "westb-qwen3.5-27b-off-01-supp01-merged",
+    "source_sha256": "ae600f7f9b248b77c9ffb2ca307cdf347b1c01ceb9dc21cee0b28ceca18fc5af",
+    "scored_sha256": "3023d3952e55dca8eca67882bce7aac4026b0ec01a19d482f42274a6cb6f9a2b",
+    "file": "Predictions_qwen3.5-27b_merged.json",
+    "summary": {
+      "expected": 10000,
+      "attempted": 10000,
+      "valid": 10000,
+      "correct": 9561,
+      "incorrect": 439,
+      "anomalies": 0,
+      "accuracy": 0.9561,
+      "coverage": 1,
+      "anomaly_rate": 0,
+      "anomaly_by_reason": {
+        "missing_prediction": 0,
+        "not_attempted": 0,
+        "request_failed": 0,
+        "parse_error": 0,
+        "invalid_format": 0
+      },
+      "macro_by_type": 0.7867599604444063,
+      "by_type": {
+        "single_choice": {
+          "expected": 9587,
+          "attempted": 9587,
+          "valid": 9587,
+          "correct": 9303,
+          "incorrect": 284,
+          "anomalies": 0,
+          "accuracy": 0.9703765515802649,
+          "coverage": 1,
+          "anomaly_rate": 0,
+          "anomaly_by_reason": {
+            "missing_prediction": 0,
+            "not_attempted": 0,
+            "request_failed": 0,
+            "parse_error": 0,
+            "invalid_format": 0
+          }
+        },
+        "multiple_choice": {
+          "expected": 147,
+          "attempted": 147,
+          "valid": 147,
+          "correct": 138,
+          "incorrect": 9,
+          "anomalies": 0,
+          "accuracy": 0.9387755102040817,
+          "coverage": 1,
+          "anomaly_rate": 0,
+          "anomaly_by_reason": {
+            "missing_prediction": 0,
+            "not_attempted": 0,
+            "request_failed": 0,
+            "parse_error": 0,
+            "invalid_format": 0
+          }
+        },
+        "fill_blank": {
+          "expected": 266,
+          "attempted": 266,
+          "valid": 266,
+          "correct": 120,
+          "incorrect": 146,
+          "anomalies": 0,
+          "accuracy": 0.45112781954887216,
+          "coverage": 1,
+          "anomaly_rate": 0,
+          "anomaly_by_reason": {
+            "missing_prediction": 0,
+            "not_attempted": 0,
+            "request_failed": 0,
+            "parse_error": 0,
+            "invalid_format": 0
+          }
+        }
+      },
+      "by_school_stage": {
+        "初中": {
+          "expected": 3734,
+          "correct": 3648,
+          "valid": 3734,
+          "accuracy": 0.9769683985002678
+        },
+        "高中": {
+          "expected": 6266,
+          "correct": 5913,
+          "valid": 6266,
+          "accuracy": 0.9436642195978295
+        }
+      },
+      "by_subject": {
+        "化学": {
+          "expected": 1486,
+          "correct": 1424,
+          "valid": 1486,
+          "accuracy": 0.9582772543741588
+        },
+        "历史": {
+          "expected": 2204,
+          "correct": 2147,
+          "valid": 2204,
+          "accuracy": 0.9741379310344828
+        },
+        "地理": {
+          "expected": 205,
+          "correct": 204,
+          "valid": 205,
+          "accuracy": 0.9951219512195122
+        },
+        "数学": {
+          "expected": 3092,
+          "correct": 2925,
+          "valid": 3092,
+          "accuracy": 0.9459896507115135
+        },
+        "物理": {
+          "expected": 595,
+          "correct": 587,
+          "valid": 595,
+          "accuracy": 0.9865546218487395
+        },
+        "生物": {
+          "expected": 1093,
+          "correct": 1047,
+          "valid": 1093,
+          "accuracy": 0.9579139981701739
+        },
+        "英语": {
+          "expected": 837,
+          "correct": 745,
+          "valid": 837,
+          "accuracy": 0.8900836320191159
+        },
+        "道德与法治": {
+          "expected": 488,
+          "correct": 482,
+          "valid": 488,
+          "accuracy": 0.9877049180327869
+        }
+      }
+    },
+    "scoring_config_sha256": "bad348d3bb15d2301bf65744fdf48311cbd66eebec471c6aede667327f6755e0",
+    "correct_over_all": 0.9561
+  },
+  "official_receipt": {
+    "ok": true,
+    "run_id": "westb-qwen3.5-27b-off-01",
+    "seal_sha256": "099ca58483accfce01d17f2c4054335c66b58eea12c4565e643bf14715507735",
+    "receipt_sha256": "b4670abdd986dd9e72670481b22cd9f8dc4abc1b206cf75580f6cb62b434951d",
+    "terminal_count": 10000
+  },
+  "supplement_settings": {
+    "same": [
+      "weight",
+      "template",
+      "user_message",
+      "sequence",
+      "seed",
+      "sampling",
+      "thinking_off",
+      "concurrency"
+    ],
+    "changes": [
+      "system_message",
+      "JSON Schema",
+      "stream=false",
+      "max_tokens"
+    ],
+    "concurrency": [
+      2
+    ],
+    "caps": {
+      "choice": 128,
+      "fill_blank": 1024
+    },
+    "attempt_counts": [
+      46
+    ],
+    "reason": "unresolved anomalies only"
+  },
+  "score_sources": {
+    "first": {
+      "n": 9809,
+      "correct": 9450,
+      "by_type": {
+        "single_choice": {
+          "n": 9474,
+          "correct": 9212,
+          "accepted": 9474
+        },
+        "multiple_choice": {
+          "n": 137,
+          "correct": 133,
+          "accepted": 137
+        },
+        "fill_blank": {
+          "n": 198,
+          "correct": 105,
+          "accepted": 198
+        }
+      },
+      "accepted": 9809,
+      "incorrect": 359,
+      "extra_tokens_per_new_correct": null
+    },
+    "recovery": {
+      "n": 145,
+      "correct": 97,
+      "by_type": {
+        "single_choice": {
+          "n": 89,
+          "correct": 79,
+          "accepted": 89
+        },
+        "multiple_choice": {
+          "n": 5,
+          "correct": 4,
+          "accepted": 5
+        },
+        "fill_blank": {
+          "n": 51,
+          "correct": 14,
+          "accepted": 51
+        }
+      },
+      "accepted": 145,
+      "incorrect": 48,
+      "extra_tokens_per_new_correct": {
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0
+      }
+    },
+    "supp1": {
+      "n": 46,
+      "correct": 14,
+      "by_type": {
+        "single_choice": {
+          "n": 24,
+          "correct": 12,
+          "accepted": 24
+        },
+        "multiple_choice": {
+          "n": 5,
+          "correct": 1,
+          "accepted": 5
+        },
+        "fill_blank": {
+          "n": 17,
+          "correct": 1,
+          "accepted": 17
+        }
+      },
+      "accepted": 46,
+      "incorrect": 32,
+      "extra_tokens_per_new_correct": {
+        "input_tokens": 883.9285714285714,
+        "output_tokens": 81.21428571428571,
+        "total_tokens": 965.1428571428571
+      }
+    }
+  },
+  "acceptance": {
+    "original_7333_prefix_verified": true,
+    "missing_token_records": 4,
+    "questions": 10000,
+    "receipt": "b4670abdd986dd9e72670481b22cd9f8dc4abc1b206cf75580f6cb62b434951d",
+    "dataset": "72548a0cfd958e35fed726436468e273ac6e8103f9da7f42f577550dca43b5d7",
+    "original_unchanged": 9809,
+    "anomalies": 191,
+    "verified_source_spans": 145,
+    "verified_stream_timings": 10008,
+    "supplement_requests": 46,
+    "supplement_ids": 46,
+    "formula_literal_repairs": 0,
+    "requests": 10058,
+    "total_by_phase": {
+      "a_solve": {
+        "n": 10000,
+        "count_cap": 24
+      },
+      "b_submit": {
+        "n": 12,
+        "count_cap": 0
+      },
+      "supp1": {
+        "n": 46,
+        "count_cap": 0
+      }
+    },
+    "first_archive_sha256": "65bea7ba05c2e2f308078f106e01c2a538a814a54c2c7be773d2532cdef34d08",
+    "supp_archive_sha256": "62ac990cb29b4e46e88115deb75b562dab43a6e20a8f12bd9d2ae88865a0ebc1",
+    "request_csv_sha256": "00b126a7e8d1ef018c29b5ef558136f34e7be160758beba0aa30d59a398378d6",
+    "question_csv_sha256": "f2fa9d0d872df3ce8513f2d03170e861e56f0ac8764c0d03e6e40eeb7589a783",
+    "scored_rows_independently_verified": 30000,
+    "question_order_and_hash_match": true,
+    "original_scores_unchanged": true,
+    "new_model_requests_for_analysis": 0,
+    "raw_event_sha256": "38bb675fe970ffb11de87bd0c085cafc5ea9476e922de41c1d291ddf7d858004",
+    "stream_sha256": "2aaecc98b9cf8686cdb4e9ff99dc634abfc82af785817142afba33e7852b60b8",
+    "supplement_archive_sha256": "62ac990cb29b4e46e88115deb75b562dab43a6e20a8f12bd9d2ae88865a0ebc1"
+  }
+}
