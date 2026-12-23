@@ -1,127 +1,1879 @@
 {
-  "schema_version": "edubenchmark-token-evidence-v1",
-  "model": "Granite-4.1-8B Q4_K_M",
-  "backend_build": "b11669",
-  "status": "revises_pr_12; full-run token efficiency metrics withdrawn",
-  "scope": {
-    "thinking": "off",
-    "shuffle": false,
-    "formal_questions": 10000,
-    "retest_questions": 132,
-    "no_new_inference_requests": true,
-    "published_scores_unchanged": true
+  "schema": "edubenchmark-token-efficiency-v1",
+  "model_id": "Granite-4.1-8B",
+  "quantization": "Q4_K_M",
+  "thinking": "off",
+  "shuffle": false,
+  "formal_run_id": "granite-4.1-8b-q4_k_m-off-test-01",
+  "merged_results_id": "granite-4.1-8b-q4_k_m-off-test-01-merged-v1",
+  "backend": "llama.cpp b1-2cd6e67",
+  "split": "test",
+  "evidence_sha256": {
+    "formal_archive_sha256": "e0c4275e58da291bcd2cce118f23c3320cc5264e7b3366b0d46daabdfb9a8c55",
+    "formal_events_sha256": "3593c3c065e1fefe15f1f3319bb85cd36f73ba4bcc1d5060f6f65b5aba1daf35",
+    "formal_receipt_sha256": "f199a0eac5a2f750de96d876a1ad3670ea92f3eb667b69aba5cc640b4f726b4b",
+    "supplement_archive_sha256": "5304f335c7242bc0a1352297e052551f3399daa2d2a6cc18b9895ff3331504aa",
+    "final_scoring_sha256": "6f82b4af94f96adb11a3c480b8c180e17ea4006226ee7b2d79462f6df47bf6a8",
+    "blind_dataset_sha256": "72548a0cfd958e35fed726436468e273ac6e8103f9da7f42f577550dca43b5d7",
+    "final_metrics_sha256": "6922acd40007d5f6d7cf6ab28339fbacdbe6a2f2821342c9f7e42011e05d1726"
   },
-  "withdrawn_metrics": {
-    "status": "withdrawn_unsupported",
-    "reason": "full-run events.jsonl was not archived; archived material contains no full-run backend token counts or token_events; previous full-run totals and coverages cannot be reproduced.",
-    "previously_claimed": {
-      "initial_output_tokens": 4266451,
-      "supplement_output_tokens": 233506,
-      "total_output_tokens": 4499956,
-      "stage_sum_check": 4499957,
-      "average_output_tokens_per_question": {
-        "initial": 426.65,
-        "supplement": 1768.98,
-        "total": 450.0
+  "method": {
+    "measured_input": "timings.prompt_n + timings.cache_n (logical input length, including input-cache hits)",
+    "measured_output": "timings.predicted_n (backend-generated token count, including stopping tokens counted by llama.cpp)",
+    "reconstructed": "none: every physical request retained native timing counters; no offline retokenization or estimation was needed",
+    "tokenizer": {
+      "method": "No offline tokenizer reconstruction was required for this run; counts are native llama.cpp counters.",
+      "prompt_length_validation": {
+        "measured_original_requests": 10018,
+        "measured_supplement_requests": 347,
+        "supplement_usage_equals_timings": "347/347"
+      }
+    },
+    "included": "Every physical Test Phase A, Phase B and independent supplemental-retest request, including rejected answers, truncations and discarded attempts",
+    "excluded": "Dev sweep, synthetic preflight, offline reading/recovery of original responses (0 additional model tokens), offline scoring",
+    "new_inference_requests": 0,
+    "logical_input_note": "Logical input equals prompt_n (uncached prompt tokens) plus cache_n (prompt tokens served from the input cache); both are included.",
+    "data_origin": "Private archived original SSE result records and supplement result logs; public reports contain only aggregate facts, not item-level data."
+  },
+  "scores": {
+    "original_correct": 6270,
+    "original_valid": 9102,
+    "merged_correct": 6757,
+    "merged_questions": 10000,
+    "merged_accuracy": 0.6757,
+    "merged_macro_accuracy": 0.4330905731200303
+  },
+  "phases": {
+    "phase_a": {
+      "requests": 10000,
+      "unique_questions_requested": 10000,
+      "accounting": {
+        "usage_records": 0,
+        "measured_requests": 10000,
+        "measured_coverage": 1.0,
+        "missing_measured_usage_requests": 0,
+        "exact_from_identical_retry": 0,
+        "reconstructed_with_native_tokenizer": 0,
+        "estimated_requests": 0,
+        "without_point_reconstruction": 0,
+        "exact_or_reconstructed_coverage": 1.0
       },
-      "output_tokens_per_correct_answer": {
-        "initial": 654.36,
-        "supplement": 5559.67,
-        "total": 681.71
+      "measured": {
+        "input_tokens": 3380749,
+        "output_tokens": 7059225,
+        "uncached_input_tokens": 1776886,
+        "cached_input_tokens": 1603863
       },
-      "token_events_runtime_coverage": {
-        "initial": 0.9965,
-        "supplement": 0.9805,
-        "total": 0.9963
+      "reconstructed": {
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "estimated": null,
+      "input_tokens": 3380749,
+      "output_tokens": 7059225,
+      "input_tokens_bounds": {
+        "min": 3380749,
+        "max": 3380749
+      },
+      "output_tokens_bounds": {
+        "min": 7059225,
+        "max": 7059225
+      },
+      "logical_input_plus_output_tokens": 10439974
+    },
+    "phase_b": {
+      "requests": 18,
+      "unique_questions_requested": 18,
+      "accounting": {
+        "usage_records": 0,
+        "measured_requests": 18,
+        "measured_coverage": 1.0,
+        "missing_measured_usage_requests": 0,
+        "exact_from_identical_retry": 0,
+        "reconstructed_with_native_tokenizer": 0,
+        "estimated_requests": 0,
+        "without_point_reconstruction": 0,
+        "exact_or_reconstructed_coverage": 1.0
+      },
+      "measured": {
+        "input_tokens": 9574,
+        "output_tokens": 210,
+        "uncached_input_tokens": 9242,
+        "cached_input_tokens": 332
+      },
+      "reconstructed": {
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "estimated": null,
+      "input_tokens": 9574,
+      "output_tokens": 210,
+      "input_tokens_bounds": {
+        "min": 9574,
+        "max": 9574
+      },
+      "output_tokens_bounds": {
+        "min": 210,
+        "max": 210
+      },
+      "logical_input_plus_output_tokens": 9784
+    },
+    "independent_supplement": {
+      "requests": 347,
+      "unique_questions_requested": 273,
+      "accounting": {
+        "usage_records": 347,
+        "measured_requests": 347,
+        "measured_coverage": 1.0,
+        "missing_measured_usage_requests": 0,
+        "exact_from_identical_retry": 0,
+        "reconstructed_with_native_tokenizer": 0,
+        "estimated_requests": 0,
+        "without_point_reconstruction": 0,
+        "exact_or_reconstructed_coverage": 1.0
+      },
+      "measured": {
+        "input_tokens": 175962,
+        "output_tokens": 824286,
+        "uncached_input_tokens": 121916,
+        "cached_input_tokens": 54046
+      },
+      "reconstructed": {
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      "estimated": null,
+      "input_tokens": 175962,
+      "output_tokens": 824286,
+      "input_tokens_bounds": {
+        "min": 175962,
+        "max": 175962
+      },
+      "output_tokens_bounds": {
+        "min": 824286,
+        "max": 824286
+      },
+      "average_output_tokens_per_requested_question": {
+        "min": 3019.3626373626375,
+        "max": 3019.3626373626375
+      },
+      "logical_input_plus_output_tokens": 1000248,
+      "by_round": {
+        "1": {
+          "requests": 273,
+          "unique_questions_requested": 273,
+          "accounting": {
+            "usage_records": 273,
+            "measured_requests": 273,
+            "measured_coverage": 1.0,
+            "missing_measured_usage_requests": 0,
+            "exact_from_identical_retry": 0,
+            "reconstructed_with_native_tokenizer": 0,
+            "estimated_requests": 0,
+            "without_point_reconstruction": 0,
+            "exact_or_reconstructed_coverage": 1.0
+          },
+          "measured": {
+            "input_tokens": 120065,
+            "output_tokens": 733587,
+            "uncached_input_tokens": 77725,
+            "cached_input_tokens": 42340
+          },
+          "reconstructed": {
+            "input_tokens": 0,
+            "output_tokens": 0
+          },
+          "estimated": null,
+          "input_tokens": 120065,
+          "output_tokens": 733587,
+          "input_tokens_bounds": {
+            "min": 120065,
+            "max": 120065
+          },
+          "output_tokens_bounds": {
+            "min": 733587,
+            "max": 733587
+          },
+          "logical_input_plus_output_tokens": 853652,
+          "round": 1,
+          "max_tokens": 12288,
+          "new_valid_adopted": 216,
+          "new_correct_adopted": 103,
+          "output_tokens_per_new_correct": 7122.203883495145
+        },
+        "2": {
+          "requests": 57,
+          "unique_questions_requested": 57,
+          "accounting": {
+            "usage_records": 57,
+            "measured_requests": 57,
+            "measured_coverage": 1.0,
+            "missing_measured_usage_requests": 0,
+            "exact_from_identical_retry": 0,
+            "reconstructed_with_native_tokenizer": 0,
+            "estimated_requests": 0,
+            "without_point_reconstruction": 0,
+            "exact_or_reconstructed_coverage": 1.0
+          },
+          "measured": {
+            "input_tokens": 45565,
+            "output_tokens": 90379,
+            "uncached_input_tokens": 36545,
+            "cached_input_tokens": 9020
+          },
+          "reconstructed": {
+            "input_tokens": 0,
+            "output_tokens": 0
+          },
+          "estimated": null,
+          "input_tokens": 45565,
+          "output_tokens": 90379,
+          "input_tokens_bounds": {
+            "min": 45565,
+            "max": 45565
+          },
+          "output_tokens_bounds": {
+            "min": 90379,
+            "max": 90379
+          },
+          "logical_input_plus_output_tokens": 135944,
+          "round": 2,
+          "max_tokens": 4096,
+          "new_valid_adopted": 40,
+          "new_correct_adopted": 19,
+          "output_tokens_per_new_correct": 4756.789473684211
+        },
+        "3": {
+          "requests": 17,
+          "unique_questions_requested": 17,
+          "accounting": {
+            "usage_records": 17,
+            "measured_requests": 17,
+            "measured_coverage": 1.0,
+            "missing_measured_usage_requests": 0,
+            "exact_from_identical_retry": 0,
+            "reconstructed_with_native_tokenizer": 0,
+            "estimated_requests": 0,
+            "without_point_reconstruction": 0,
+            "exact_or_reconstructed_coverage": 1.0
+          },
+          "measured": {
+            "input_tokens": 10332,
+            "output_tokens": 320,
+            "uncached_input_tokens": 7646,
+            "cached_input_tokens": 2686
+          },
+          "reconstructed": {
+            "input_tokens": 0,
+            "output_tokens": 0
+          },
+          "estimated": null,
+          "input_tokens": 10332,
+          "output_tokens": 320,
+          "input_tokens_bounds": {
+            "min": 10332,
+            "max": 10332
+          },
+          "output_tokens_bounds": {
+            "min": 320,
+            "max": 320
+          },
+          "logical_input_plus_output_tokens": 10652,
+          "round": 3,
+          "max_tokens": 1024,
+          "new_valid_adopted": 17,
+          "new_correct_adopted": 1,
+          "output_tokens_per_new_correct": 320.0
+        }
       }
     }
   },
-  "measured": {
-    "formal_anomaly_subset_sse_events": {
-      "source": "evidence/anomalies_v2_dump.jsonl.gz",
-      "run_id": "granite-41-8b-off-v3-full-test10k-02",
-      "scope": "254 formal-run anomaly questions; not the full run",
-      "anomaly_questions": 254,
-      "attempt_records": 515,
-      "placeholder_non_request_records": 254,
-      "real_response_attempts": 261,
-      "attempts_with_token_events": 236,
-      "response_attempts_with_token_events_rate": 0.9042,
-      "token_events_sum": 940312,
-      "metric_definition": "client-side stream_meta.token_events; OpenAI-compatible SSE incremental delta event count; NOT a backend token count and NOT output token consumption",
-      "usage_present_true_observed": 0,
-      "usage_present_false_visible": 215,
-      "usage_present_unreadable_truncated_details": 21,
-      "missing_token_events_attempts": 25,
-      "missing_token_events_finish_reason": "stop",
-      "missing_token_events_content_chars": 26205,
-      "by_finish_reason": {
-        "stop": {
-          "attempts": 157,
-          "token_events_sum": 94859,
-          "mean_token_events": 604.2
-        },
-        "length": {
-          "attempts": 79,
-          "token_events_sum": 845453,
-          "mean_token_events": 10701.94
-        }
-      },
-      "generation_truncations_in_published_metrics": 79
+  "initial_formal_with_phase_b": {
+    "requests": 10018,
+    "unique_questions_requested": 10000,
+    "accounting": {
+      "usage_records": 0,
+      "measured_requests": 10018,
+      "measured_coverage": 1.0,
+      "missing_measured_usage_requests": 0,
+      "exact_from_identical_retry": 0,
+      "reconstructed_with_native_tokenizer": 0,
+      "estimated_requests": 0,
+      "without_point_reconstruction": 0,
+      "exact_or_reconstructed_coverage": 1.0
     },
-    "exploratory_200_pilot_backend_tokens": {
-      "source": "evidence/v3_events.jsonl",
-      "run_id": "granite-41-8b-off-gcpv2-test200-v3-01",
-      "scope": "200-question formal-Test compatibility pilot subset; not the formal 10000-question run; not extrapolated",
-      "questions": 200,
-      "question_type_mix": {
-        "single_choice": 120,
-        "multiple_choice": 40,
-        "fill_blank": 40
-      },
-      "responses_with_backend_timings": 200,
-      "backend_output_tokens_field": "response.raw.timings.predicted_n",
-      "backend_output_tokens_sum": 87458,
-      "backend_output_tokens_mean": 437.29,
-      "backend_output_tokens_min": 88,
-      "backend_output_tokens_max": 2011,
-      "backend_prompt_tokens_sum": 106348,
-      "backend_prompt_tokens_mean": 531.74,
-      "outcomes": {
-        "valid": 193,
-        "anomaly": 7
-      },
-      "valid_backend_output_tokens_sum": 81938,
-      "anomaly_backend_output_tokens_sum": 5520,
-      "client_sse_token_events_sum": 78554,
-      "client_sse_token_events_to_backend_output_tokens_ratio": 0.8982,
-      "paired_responses_token_events_less_than_backend_tokens": 200,
-      "paired_difference_sum": 8904,
-      "paired_difference_min": 3,
-      "paired_difference_max": 219,
-      "usage_present_true": 0
+    "measured": {
+      "input_tokens": 3390323,
+      "output_tokens": 7059435,
+      "uncached_input_tokens": 1786128,
+      "cached_input_tokens": 1604195
+    },
+    "reconstructed": {
+      "input_tokens": 0,
+      "output_tokens": 0
+    },
+    "estimated": null,
+    "input_tokens": 3390323,
+    "output_tokens": 7059435,
+    "input_tokens_bounds": {
+      "min": 3390323,
+      "max": 3390323
+    },
+    "output_tokens_bounds": {
+      "min": 7059435,
+      "max": 7059435
+    },
+    "logical_input_plus_output_tokens": 10449758,
+    "average_output_tokens_per_test_question": {
+      "min": 705.9435,
+      "max": 705.9435
+    },
+    "output_tokens_per_correct_answer": {
+      "min": 1125.9066985645934,
+      "max": 1125.9066985645934
     }
   },
-  "unrecoverable": {
-    "formal_full_run_events_jsonl_archived": false,
-    "formal_full_run_backend_token_counts_available": false,
-    "formal_full_run_usage_available": false,
-    "retest_backend_token_counts_available": false,
-    "full_run_output_token_total": null,
-    "full_run_average_output_tokens_per_question": null,
-    "full_run_output_tokens_per_correct_answer": null,
-    "full_run_token_events_coverage": null,
-    "reconstructed_full_run_token_estimates_submitted": false,
-    "note": "No tokenizer reconstruction, SSE-event scaling, or pilot extrapolation is submitted as full-run measurement."
+  "independent_supplement": {
+    "requests": 347,
+    "unique_questions_requested": 273,
+    "accounting": {
+      "usage_records": 347,
+      "measured_requests": 347,
+      "measured_coverage": 1.0,
+      "missing_measured_usage_requests": 0,
+      "exact_from_identical_retry": 0,
+      "reconstructed_with_native_tokenizer": 0,
+      "estimated_requests": 0,
+      "without_point_reconstruction": 0,
+      "exact_or_reconstructed_coverage": 1.0
+    },
+    "measured": {
+      "input_tokens": 175962,
+      "output_tokens": 824286,
+      "uncached_input_tokens": 121916,
+      "cached_input_tokens": 54046
+    },
+    "reconstructed": {
+      "input_tokens": 0,
+      "output_tokens": 0
+    },
+    "estimated": null,
+    "input_tokens": 175962,
+    "output_tokens": 824286,
+    "input_tokens_bounds": {
+      "min": 175962,
+      "max": 175962
+    },
+    "output_tokens_bounds": {
+      "min": 824286,
+      "max": 824286
+    },
+    "average_output_tokens_per_requested_question": {
+      "min": 3019.3626373626375,
+      "max": 3019.3626373626375
+    },
+    "logical_input_plus_output_tokens": 1000248,
+    "by_round": {
+      "1": {
+        "requests": 273,
+        "unique_questions_requested": 273,
+        "accounting": {
+          "usage_records": 273,
+          "measured_requests": 273,
+          "measured_coverage": 1.0,
+          "missing_measured_usage_requests": 0,
+          "exact_from_identical_retry": 0,
+          "reconstructed_with_native_tokenizer": 0,
+          "estimated_requests": 0,
+          "without_point_reconstruction": 0,
+          "exact_or_reconstructed_coverage": 1.0
+        },
+        "measured": {
+          "input_tokens": 120065,
+          "output_tokens": 733587,
+          "uncached_input_tokens": 77725,
+          "cached_input_tokens": 42340
+        },
+        "reconstructed": {
+          "input_tokens": 0,
+          "output_tokens": 0
+        },
+        "estimated": null,
+        "input_tokens": 120065,
+        "output_tokens": 733587,
+        "input_tokens_bounds": {
+          "min": 120065,
+          "max": 120065
+        },
+        "output_tokens_bounds": {
+          "min": 733587,
+          "max": 733587
+        },
+        "logical_input_plus_output_tokens": 853652,
+        "round": 1,
+        "max_tokens": 12288,
+        "new_valid_adopted": 216,
+        "new_correct_adopted": 103,
+        "output_tokens_per_new_correct": 7122.203883495145
+      },
+      "2": {
+        "requests": 57,
+        "unique_questions_requested": 57,
+        "accounting": {
+          "usage_records": 57,
+          "measured_requests": 57,
+          "measured_coverage": 1.0,
+          "missing_measured_usage_requests": 0,
+          "exact_from_identical_retry": 0,
+          "reconstructed_with_native_tokenizer": 0,
+          "estimated_requests": 0,
+          "without_point_reconstruction": 0,
+          "exact_or_reconstructed_coverage": 1.0
+        },
+        "measured": {
+          "input_tokens": 45565,
+          "output_tokens": 90379,
+          "uncached_input_tokens": 36545,
+          "cached_input_tokens": 9020
+        },
+        "reconstructed": {
+          "input_tokens": 0,
+          "output_tokens": 0
+        },
+        "estimated": null,
+        "input_tokens": 45565,
+        "output_tokens": 90379,
+        "input_tokens_bounds": {
+          "min": 45565,
+          "max": 45565
+        },
+        "output_tokens_bounds": {
+          "min": 90379,
+          "max": 90379
+        },
+        "logical_input_plus_output_tokens": 135944,
+        "round": 2,
+        "max_tokens": 4096,
+        "new_valid_adopted": 40,
+        "new_correct_adopted": 19,
+        "output_tokens_per_new_correct": 4756.789473684211
+      },
+      "3": {
+        "requests": 17,
+        "unique_questions_requested": 17,
+        "accounting": {
+          "usage_records": 17,
+          "measured_requests": 17,
+          "measured_coverage": 1.0,
+          "missing_measured_usage_requests": 0,
+          "exact_from_identical_retry": 0,
+          "reconstructed_with_native_tokenizer": 0,
+          "estimated_requests": 0,
+          "without_point_reconstruction": 0,
+          "exact_or_reconstructed_coverage": 1.0
+        },
+        "measured": {
+          "input_tokens": 10332,
+          "output_tokens": 320,
+          "uncached_input_tokens": 7646,
+          "cached_input_tokens": 2686
+        },
+        "reconstructed": {
+          "input_tokens": 0,
+          "output_tokens": 0
+        },
+        "estimated": null,
+        "input_tokens": 10332,
+        "output_tokens": 320,
+        "input_tokens_bounds": {
+          "min": 10332,
+          "max": 10332
+        },
+        "output_tokens_bounds": {
+          "min": 320,
+          "max": 320
+        },
+        "logical_input_plus_output_tokens": 10652,
+        "round": 3,
+        "max_tokens": 1024,
+        "new_valid_adopted": 17,
+        "new_correct_adopted": 1,
+        "output_tokens_per_new_correct": 320.0
+      }
+    }
   },
-  "published_results_reference": {
-    "original_valid": 9746,
-    "merged_valid": 9972,
-    "merged_correct": 6601,
-    "remaining_anomalies": 28,
-    "accuracy": 0.6619534697152025,
-    "macro_by_type": 0.43769085651494777,
-    "final_scored_predictions_sha256": "d23e97d93252f450f00e9f4dccc37d0bdab9981b1c2075f0066816b1b0158403",
-    "scores_unchanged": true
+  "end_to_end": {
+    "requests": 10365,
+    "unique_questions_requested": 10000,
+    "accounting": {
+      "usage_records": 10365,
+      "measured_requests": 10365,
+      "measured_coverage": 1.0,
+      "missing_measured_usage_requests": 0,
+      "exact_from_identical_retry": 0,
+      "reconstructed_with_native_tokenizer": 0,
+      "estimated_requests": 0,
+      "without_point_reconstruction": 0,
+      "exact_or_reconstructed_coverage": 1.0
+    },
+    "measured": {
+      "input_tokens": 3566285,
+      "output_tokens": 7883721,
+      "uncached_input_tokens": 1908044,
+      "cached_input_tokens": 1658241
+    },
+    "reconstructed": {
+      "input_tokens": 0,
+      "output_tokens": 0
+    },
+    "estimated": null,
+    "input_tokens": 3566285,
+    "output_tokens": 7883721,
+    "input_tokens_bounds": {
+      "min": 3566285,
+      "max": 3566285
+    },
+    "output_tokens_bounds": {
+      "min": 7883721,
+      "max": 7883721
+    },
+    "logical_input_plus_output_tokens": 11450006,
+    "average_output_tokens_per_test_question": {
+      "min": 788.3721,
+      "max": 788.3721
+    },
+    "output_tokens_per_correct_answer": {
+      "min": 1166.7487050466184,
+      "max": 1166.7487050466184
+    }
+  },
+  "by_question_type": {
+    "single_choice": {
+      "questions": 9587,
+      "initial_valid": 8815,
+      "initial_correct": 6165,
+      "original_valid": 8815,
+      "original_correct": 6165,
+      "original_accuracy_all_questions": 0.6430583081255867,
+      "original_accuracy_among_valid": 0.6993760635280771,
+      "final_valid": 9587,
+      "final_correct": 6626,
+      "merged_correct": 6626,
+      "merged_accuracy": 0.6911442578491708,
+      "end_to_end": {
+        "requests": 9908,
+        "unique_questions_requested": 9587,
+        "accounting": {
+          "usage_records": 308,
+          "measured_requests": 9908,
+          "measured_coverage": 1.0,
+          "missing_measured_usage_requests": 0,
+          "exact_from_identical_retry": 0,
+          "reconstructed_with_native_tokenizer": 0,
+          "estimated_requests": 0,
+          "without_point_reconstruction": 0,
+          "exact_or_reconstructed_coverage": 1.0
+        },
+        "measured": {
+          "input_tokens": 3427170,
+          "output_tokens": 7477427,
+          "uncached_input_tokens": 1836648,
+          "cached_input_tokens": 1590522
+        },
+        "reconstructed": {
+          "input_tokens": 0,
+          "output_tokens": 0
+        },
+        "estimated": null,
+        "input_tokens": 3427170,
+        "output_tokens": 7477427,
+        "input_tokens_bounds": {
+          "min": 3427170,
+          "max": 3427170
+        },
+        "output_tokens_bounds": {
+          "min": 7477427,
+          "max": 7477427
+        },
+        "logical_input_plus_output_tokens": 10904597,
+        "average_output_tokens_per_test_question": {
+          "min": 779.9548346719516,
+          "max": 779.9548346719516
+        },
+        "output_tokens_per_correct_answer": {
+          "min": 1128.4978871113794,
+          "max": 1128.4978871113794
+        }
+      },
+      "by_phase": {
+        "phase_a": {
+          "requests": 9587,
+          "unique_questions_requested": 9587,
+          "accounting": {
+            "usage_records": 0,
+            "measured_requests": 9587,
+            "measured_coverage": 1.0,
+            "missing_measured_usage_requests": 0,
+            "exact_from_identical_retry": 0,
+            "reconstructed_with_native_tokenizer": 0,
+            "estimated_requests": 0,
+            "without_point_reconstruction": 0,
+            "exact_or_reconstructed_coverage": 1.0
+          },
+          "measured": {
+            "input_tokens": 3263350,
+            "output_tokens": 6691462,
+            "uncached_input_tokens": 1721485,
+            "cached_input_tokens": 1541865
+          },
+          "reconstructed": {
+            "input_tokens": 0,
+            "output_tokens": 0
+          },
+          "estimated": null,
+          "input_tokens": 3263350,
+          "output_tokens": 6691462,
+          "input_tokens_bounds": {
+            "min": 3263350,
+            "max": 3263350
+          },
+          "output_tokens_bounds": {
+            "min": 6691462,
+            "max": 6691462
+          },
+          "logical_input_plus_output_tokens": 9954812,
+          "uncached_input_tokens": 1721485,
+          "cached_input_tokens": 1541865
+        },
+        "phase_b": {
+          "requests": 13,
+          "unique_questions_requested": 13,
+          "accounting": {
+            "usage_records": 0,
+            "measured_requests": 13,
+            "measured_coverage": 1.0,
+            "missing_measured_usage_requests": 0,
+            "exact_from_identical_retry": 0,
+            "reconstructed_with_native_tokenizer": 0,
+            "estimated_requests": 0,
+            "without_point_reconstruction": 0,
+            "exact_or_reconstructed_coverage": 1.0
+          },
+          "measured": {
+            "input_tokens": 6837,
+            "output_tokens": 130,
+            "uncached_input_tokens": 6530,
+            "cached_input_tokens": 307
+          },
+          "reconstructed": {
+            "input_tokens": 0,
+            "output_tokens": 0
+          },
+          "estimated": null,
+          "input_tokens": 6837,
+          "output_tokens": 130,
+          "input_tokens_bounds": {
+            "min": 6837,
+            "max": 6837
+          },
+          "output_tokens_bounds": {
+            "min": 130,
+            "max": 130
+          },
+          "logical_input_plus_output_tokens": 6967,
+          "uncached_input_tokens": 6530,
+          "cached_input_tokens": 307
+        },
+        "independent_supplement": {
+          "requests": 308,
+          "unique_questions_requested": 240,
+          "accounting": {
+            "usage_records": 308,
+            "measured_requests": 308,
+            "measured_coverage": 1.0,
+            "missing_measured_usage_requests": 0,
+            "exact_from_identical_retry": 0,
+            "reconstructed_with_native_tokenizer": 0,
+            "estimated_requests": 0,
+            "without_point_reconstruction": 0,
+            "exact_or_reconstructed_coverage": 1.0
+          },
+          "measured": {
+            "input_tokens": 156983,
+            "output_tokens": 785835,
+            "uncached_input_tokens": 108633,
+            "cached_input_tokens": 48350
+          },
+          "reconstructed": {
+            "input_tokens": 0,
+            "output_tokens": 0
+          },
+          "estimated": null,
+          "input_tokens": 156983,
+          "output_tokens": 785835,
+          "input_tokens_bounds": {
+            "min": 156983,
+            "max": 156983
+          },
+          "output_tokens_bounds": {
+            "min": 785835,
+            "max": 785835
+          },
+          "logical_input_plus_output_tokens": 942818
+        }
+      }
+    },
+    "multiple_choice": {
+      "questions": 147,
+      "initial_valid": 132,
+      "initial_correct": 35,
+      "original_valid": 132,
+      "original_correct": 35,
+      "original_accuracy_all_questions": 0.23809523809523808,
+      "original_accuracy_among_valid": 0.26515151515151514,
+      "final_valid": 147,
+      "final_correct": 38,
+      "merged_correct": 38,
+      "merged_accuracy": 0.2585034013605442,
+      "end_to_end": {
+        "requests": 162,
+        "unique_questions_requested": 147,
+        "accounting": {
+          "usage_records": 15,
+          "measured_requests": 162,
+          "measured_coverage": 1.0,
+          "missing_measured_usage_requests": 0,
+          "exact_from_identical_retry": 0,
+          "reconstructed_with_native_tokenizer": 0,
+          "estimated_requests": 0,
+          "without_point_reconstruction": 0,
+          "exact_or_reconstructed_coverage": 1.0
+        },
+        "measured": {
+          "input_tokens": 56123,
+          "output_tokens": 182283,
+          "uncached_input_tokens": 33188,
+          "cached_input_tokens": 22935
+        },
+        "reconstructed": {
+          "input_tokens": 0,
+          "output_tokens": 0
+        },
+        "estimated": null,
+        "input_tokens": 56123,
+        "output_tokens": 182283,
+        "input_tokens_bounds": {
+          "min": 56123,
+          "max": 56123
+        },
+        "output_tokens_bounds": {
+          "min": 182283,
+          "max": 182283
+        },
+        "logical_input_plus_output_tokens": 238406,
+        "average_output_tokens_per_test_question": {
+          "min": 1240.0204081632653,
+          "max": 1240.0204081632653
+        },
+        "output_tokens_per_correct_answer": {
+          "min": 4796.921052631579,
+          "max": 4796.921052631579
+        }
+      },
+      "by_phase": {
+        "phase_a": {
+          "requests": 147,
+          "unique_questions_requested": 147,
+          "accounting": {
+            "usage_records": 0,
+            "measured_requests": 147,
+            "measured_coverage": 1.0,
+            "missing_measured_usage_requests": 0,
+            "exact_from_identical_retry": 0,
+            "reconstructed_with_native_tokenizer": 0,
+            "estimated_requests": 0,
+            "without_point_reconstruction": 0,
+            "exact_or_reconstructed_coverage": 1.0
+          },
+          "measured": {
+            "input_tokens": 48571,
+            "output_tokens": 168245,
+            "uncached_input_tokens": 27660,
+            "cached_input_tokens": 20911
+          },
+          "reconstructed": {
+            "input_tokens": 0,
+            "output_tokens": 0
+          },
+          "estimated": null,
+          "input_tokens": 48571,
+          "output_tokens": 168245,
+          "input_tokens_bounds": {
+            "min": 48571,
+            "max": 48571
+          },
+          "output_tokens_bounds": {
+            "min": 168245,
+            "max": 168245
+          },
+          "logical_input_plus_output_tokens": 216816,
+          "uncached_input_tokens": 27660,
+          "cached_input_tokens": 20911
+        },
+        "phase_b": {
+          "requests": 0,
+          "unique_questions_requested": 0,
+          "accounting": {
+            "usage_records": 0,
+            "measured_requests": 0,
+            "measured_coverage": 1.0,
+            "missing_measured_usage_requests": 0,
+            "exact_from_identical_retry": 0,
+            "reconstructed_with_native_tokenizer": 0,
+            "estimated_requests": 0,
+            "without_point_reconstruction": 0,
+            "exact_or_reconstructed_coverage": 1.0
+          },
+          "measured": {
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "uncached_input_tokens": 0,
+            "cached_input_tokens": 0
+          },
+          "reconstructed": {
+            "input_tokens": 0,
+            "output_tokens": 0
+          },
+          "estimated": null,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "input_tokens_bounds": {
+            "min": 0,
+            "max": 0
+          },
+          "output_tokens_bounds": {
+            "min": 0,
+            "max": 0
+          },
+          "logical_input_plus_output_tokens": 0,
+          "uncached_input_tokens": 0,
+          "cached_input_tokens": 0
+        },
+        "independent_supplement": {
+          "requests": 15,
+          "unique_questions_requested": 12,
+          "accounting": {
+            "usage_records": 15,
+            "measured_requests": 15,
+            "measured_coverage": 1.0,
+            "missing_measured_usage_requests": 0,
+            "exact_from_identical_retry": 0,
+            "reconstructed_with_native_tokenizer": 0,
+            "estimated_requests": 0,
+            "without_point_reconstruction": 0,
+            "exact_or_reconstructed_coverage": 1.0
+          },
+          "measured": {
+            "input_tokens": 7552,
+            "output_tokens": 14038,
+            "uncached_input_tokens": 5528,
+            "cached_input_tokens": 2024
+          },
+          "reconstructed": {
+            "input_tokens": 0,
+            "output_tokens": 0
+          },
+          "estimated": null,
+          "input_tokens": 7552,
+          "output_tokens": 14038,
+          "input_tokens_bounds": {
+            "min": 7552,
+            "max": 7552
+          },
+          "output_tokens_bounds": {
+            "min": 14038,
+            "max": 14038
+          },
+          "logical_input_plus_output_tokens": 21590
+        }
+      }
+    },
+    "fill_blank": {
+      "questions": 266,
+      "initial_valid": 155,
+      "initial_correct": 70,
+      "original_valid": 155,
+      "original_correct": 70,
+      "original_accuracy_all_questions": 0.2631578947368421,
+      "original_accuracy_among_valid": 0.45161290322580644,
+      "final_valid": 266,
+      "final_correct": 93,
+      "merged_correct": 93,
+      "merged_accuracy": 0.34962406015037595,
+      "end_to_end": {
+        "requests": 295,
+        "unique_questions_requested": 266,
+        "accounting": {
+          "usage_records": 24,
+          "measured_requests": 295,
+          "measured_coverage": 1.0,
+          "missing_measured_usage_requests": 0,
+          "exact_from_identical_retry": 0,
+          "reconstructed_with_native_tokenizer": 0,
+          "estimated_requests": 0,
+          "without_point_reconstruction": 0,
+          "exact_or_reconstructed_coverage": 1.0
+        },
+        "measured": {
+          "input_tokens": 82992,
+          "output_tokens": 224011,
+          "uncached_input_tokens": 38208,
+          "cached_input_tokens": 44784
+        },
+        "reconstructed": {
+          "input_tokens": 0,
+          "output_tokens": 0
+        },
+        "estimated": null,
+        "input_tokens": 82992,
+        "output_tokens": 224011,
+        "input_tokens_bounds": {
+          "min": 82992,
+          "max": 82992
+        },
+        "output_tokens_bounds": {
+          "min": 224011,
+          "max": 224011
+        },
+        "logical_input_plus_output_tokens": 307003,
+        "average_output_tokens_per_test_question": {
+          "min": 842.1466165413534,
+          "max": 842.1466165413534
+        },
+        "output_tokens_per_correct_answer": {
+          "min": 2408.7204301075267,
+          "max": 2408.7204301075267
+        }
+      },
+      "by_phase": {
+        "phase_a": {
+          "requests": 266,
+          "unique_questions_requested": 266,
+          "accounting": {
+            "usage_records": 0,
+            "measured_requests": 266,
+            "measured_coverage": 1.0,
+            "missing_measured_usage_requests": 0,
+            "exact_from_identical_retry": 0,
+            "reconstructed_with_native_tokenizer": 0,
+            "estimated_requests": 0,
+            "without_point_reconstruction": 0,
+            "exact_or_reconstructed_coverage": 1.0
+          },
+          "measured": {
+            "input_tokens": 68828,
+            "output_tokens": 199518,
+            "uncached_input_tokens": 27741,
+            "cached_input_tokens": 41087
+          },
+          "reconstructed": {
+            "input_tokens": 0,
+            "output_tokens": 0
+          },
+          "estimated": null,
+          "input_tokens": 68828,
+          "output_tokens": 199518,
+          "input_tokens_bounds": {
+            "min": 68828,
+            "max": 68828
+          },
+          "output_tokens_bounds": {
+            "min": 199518,
+            "max": 199518
+          },
+          "logical_input_plus_output_tokens": 268346,
+          "uncached_input_tokens": 27741,
+          "cached_input_tokens": 41087
+        },
+        "phase_b": {
+          "requests": 5,
+          "unique_questions_requested": 5,
+          "accounting": {
+            "usage_records": 0,
+            "measured_requests": 5,
+            "measured_coverage": 1.0,
+            "missing_measured_usage_requests": 0,
+            "exact_from_identical_retry": 0,
+            "reconstructed_with_native_tokenizer": 0,
+            "estimated_requests": 0,
+            "without_point_reconstruction": 0,
+            "exact_or_reconstructed_coverage": 1.0
+          },
+          "measured": {
+            "input_tokens": 2737,
+            "output_tokens": 80,
+            "uncached_input_tokens": 2712,
+            "cached_input_tokens": 25
+          },
+          "reconstructed": {
+            "input_tokens": 0,
+            "output_tokens": 0
+          },
+          "estimated": null,
+          "input_tokens": 2737,
+          "output_tokens": 80,
+          "input_tokens_bounds": {
+            "min": 2737,
+            "max": 2737
+          },
+          "output_tokens_bounds": {
+            "min": 80,
+            "max": 80
+          },
+          "logical_input_plus_output_tokens": 2817,
+          "uncached_input_tokens": 2712,
+          "cached_input_tokens": 25
+        },
+        "independent_supplement": {
+          "requests": 24,
+          "unique_questions_requested": 21,
+          "accounting": {
+            "usage_records": 24,
+            "measured_requests": 24,
+            "measured_coverage": 1.0,
+            "missing_measured_usage_requests": 0,
+            "exact_from_identical_retry": 0,
+            "reconstructed_with_native_tokenizer": 0,
+            "estimated_requests": 0,
+            "without_point_reconstruction": 0,
+            "exact_or_reconstructed_coverage": 1.0
+          },
+          "measured": {
+            "input_tokens": 11427,
+            "output_tokens": 24413,
+            "uncached_input_tokens": 7755,
+            "cached_input_tokens": 3672
+          },
+          "reconstructed": {
+            "input_tokens": 0,
+            "output_tokens": 0
+          },
+          "estimated": null,
+          "input_tokens": 11427,
+          "output_tokens": 24413,
+          "input_tokens_bounds": {
+            "min": 11427,
+            "max": 11427
+          },
+          "output_tokens_bounds": {
+            "min": 24413,
+            "max": 24413
+          },
+          "logical_input_plus_output_tokens": 35840
+        }
+      }
+    }
+  },
+  "timing": {
+    "initial_first_request_to_last_terminal_seconds": 54254.71,
+    "supplement_first_intent_to_last_response_seconds": 2935.942,
+    "active_inference_seconds_combined": 64028.40144799992,
+    "output_tokens_per_active_second": {
+      "min": 123.12849956753476,
+      "max": 123.12849956753476
+    },
+    "definition_note": "The two wall-clock windows are first intent to last terminal/response. active_inference_seconds_combined is the sum of per-request predicted_ms across original and supplement requests (parallel slots overlap in wall time); throughput is total output tokens divided by that summed backend generation time."
+  },
+  "generation_behavior": {
+    "schema": "edubenchmark-generation-analysis-v1",
+    "method": {
+      "quantiles": "Nearest rank ceil(p*n); all token counts are known, so missing=0",
+      "cap": "finish_reason == length corroborated by predicted_n >= archived per-request max_tokens",
+      "initial_phase_a_per_question": "All Phase A physical requests associated with a question (in this run exactly one per question)",
+      "initial_formal_per_question": "Phase A plus Phase B tokens grouped by question",
+      "end_to_end_per_question": "Phase A plus Phase B plus all independent supplemental attempts grouped by question ID",
+      "state_labels": "Unchanged per-item original/merged scores: 1 correct, 0 incorrect, null anomaly",
+      "supplement_round_credit": "Final accepted supplemental answer credited to the round that produced that accepted answer",
+      "histogram": "Left-closed and right-open, with an unbounded final bin",
+      "new_model_requests": 0
+    },
+    "whole_run": {
+      "physical_requests": 10365,
+      "unique_questions": 10000,
+      "input_tokens": 3566285,
+      "output_tokens": 7883721,
+      "input_coverage": {
+        "measured": 10365,
+        "reconstructed": 0,
+        "estimated": 0,
+        "missing": 0
+      },
+      "output_coverage": {
+        "measured": 10365,
+        "reconstructed": 0,
+        "estimated": 0,
+        "missing": 0
+      },
+      "test_questions": 10000,
+      "final_correct": 6757,
+      "output_per_test_question": 788.3721,
+      "output_per_final_correct": 1166.7487050466184
+    },
+    "initial_formal_including_phase_b": {
+      "physical_requests": 10018,
+      "unique_questions": 10000,
+      "input_tokens": 3390323,
+      "output_tokens": 7059435,
+      "input_coverage": {
+        "measured": 10018,
+        "reconstructed": 0,
+        "estimated": 0,
+        "missing": 0
+      },
+      "output_coverage": {
+        "measured": 10018,
+        "reconstructed": 0,
+        "estimated": 0,
+        "missing": 0
+      }
+    },
+    "by_stage": {
+      "phase_a": {
+        "physical_requests": 10000,
+        "unique_questions": 10000,
+        "input_tokens": 3380749,
+        "output_tokens": 7059225,
+        "input_coverage": {
+          "measured": 10000,
+          "reconstructed": 0,
+          "estimated": 0,
+          "missing": 0
+        },
+        "output_coverage": {
+          "measured": 10000,
+          "reconstructed": 0,
+          "estimated": 0,
+          "missing": 0
+        }
+      },
+      "phase_b": {
+        "physical_requests": 18,
+        "unique_questions": 18,
+        "input_tokens": 9574,
+        "output_tokens": 210,
+        "input_coverage": {
+          "measured": 18,
+          "reconstructed": 0,
+          "estimated": 0,
+          "missing": 0
+        },
+        "output_coverage": {
+          "measured": 18,
+          "reconstructed": 0,
+          "estimated": 0,
+          "missing": 0
+        }
+      },
+      "independent_supplement": {
+        "physical_requests": 347,
+        "unique_questions": 273,
+        "input_tokens": 175962,
+        "output_tokens": 824286,
+        "input_coverage": {
+          "measured": 347,
+          "reconstructed": 0,
+          "estimated": 0,
+          "missing": 0
+        },
+        "output_coverage": {
+          "measured": 347,
+          "reconstructed": 0,
+          "estimated": 0,
+          "missing": 0
+        }
+      }
+    },
+    "by_question_type": {
+      "single_choice": {
+        "questions": 9587,
+        "original_correct": 6165,
+        "original_valid": 8815,
+        "final_correct": 6626,
+        "final_correct_fraction_of_all": 0.6911442578491708,
+        "by_stage": {
+          "phase_a": {
+            "physical_requests": 9587,
+            "unique_questions": 9587,
+            "input_tokens": 3263350,
+            "output_tokens": 6691462,
+            "input_coverage": {
+              "measured": 9587,
+              "reconstructed": 0,
+              "estimated": 0,
+              "missing": 0
+            },
+            "output_coverage": {
+              "measured": 9587,
+              "reconstructed": 0,
+              "estimated": 0,
+              "missing": 0
+            }
+          },
+          "phase_b": {
+            "physical_requests": 13,
+            "unique_questions": 13,
+            "input_tokens": 6837,
+            "output_tokens": 130,
+            "input_coverage": {
+              "measured": 13,
+              "reconstructed": 0,
+              "estimated": 0,
+              "missing": 0
+            },
+            "output_coverage": {
+              "measured": 13,
+              "reconstructed": 0,
+              "estimated": 0,
+              "missing": 0
+            }
+          },
+          "independent_supplement": {
+            "physical_requests": 308,
+            "unique_questions": 240,
+            "input_tokens": 156983,
+            "output_tokens": 785835,
+            "input_coverage": {
+              "measured": 308,
+              "reconstructed": 0,
+              "estimated": 0,
+              "missing": 0
+            },
+            "output_coverage": {
+              "measured": 308,
+              "reconstructed": 0,
+              "estimated": 0,
+              "missing": 0
+            }
+          }
+        }
+      },
+      "multiple_choice": {
+        "questions": 147,
+        "original_correct": 35,
+        "original_valid": 132,
+        "final_correct": 38,
+        "final_correct_fraction_of_all": 0.2585034013605442,
+        "by_stage": {
+          "phase_a": {
+            "physical_requests": 147,
+            "unique_questions": 147,
+            "input_tokens": 48571,
+            "output_tokens": 168245,
+            "input_coverage": {
+              "measured": 147,
+              "reconstructed": 0,
+              "estimated": 0,
+              "missing": 0
+            },
+            "output_coverage": {
+              "measured": 147,
+              "reconstructed": 0,
+              "estimated": 0,
+              "missing": 0
+            }
+          },
+          "phase_b": {
+            "physical_requests": 0,
+            "unique_questions": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "input_coverage": {
+              "measured": 0,
+              "reconstructed": 0,
+              "estimated": 0,
+              "missing": 0
+            },
+            "output_coverage": {
+              "measured": 0,
+              "reconstructed": 0,
+              "estimated": 0,
+              "missing": 0
+            }
+          },
+          "independent_supplement": {
+            "physical_requests": 15,
+            "unique_questions": 12,
+            "input_tokens": 7552,
+            "output_tokens": 14038,
+            "input_coverage": {
+              "measured": 15,
+              "reconstructed": 0,
+              "estimated": 0,
+              "missing": 0
+            },
+            "output_coverage": {
+              "measured": 15,
+              "reconstructed": 0,
+              "estimated": 0,
+              "missing": 0
+            }
+          }
+        }
+      },
+      "fill_blank": {
+        "questions": 266,
+        "original_correct": 70,
+        "original_valid": 155,
+        "final_correct": 93,
+        "final_correct_fraction_of_all": 0.34962406015037595,
+        "by_stage": {
+          "phase_a": {
+            "physical_requests": 266,
+            "unique_questions": 266,
+            "input_tokens": 68828,
+            "output_tokens": 199518,
+            "input_coverage": {
+              "measured": 266,
+              "reconstructed": 0,
+              "estimated": 0,
+              "missing": 0
+            },
+            "output_coverage": {
+              "measured": 266,
+              "reconstructed": 0,
+              "estimated": 0,
+              "missing": 0
+            }
+          },
+          "phase_b": {
+            "physical_requests": 5,
+            "unique_questions": 5,
+            "input_tokens": 2737,
+            "output_tokens": 80,
+            "input_coverage": {
+              "measured": 5,
+              "reconstructed": 0,
+              "estimated": 0,
+              "missing": 0
+            },
+            "output_coverage": {
+              "measured": 5,
+              "reconstructed": 0,
+              "estimated": 0,
+              "missing": 0
+            }
+          },
+          "independent_supplement": {
+            "physical_requests": 24,
+            "unique_questions": 21,
+            "input_tokens": 11427,
+            "output_tokens": 24413,
+            "input_coverage": {
+              "measured": 24,
+              "reconstructed": 0,
+              "estimated": 0,
+              "missing": 0
+            },
+            "output_coverage": {
+              "measured": 24,
+              "reconstructed": 0,
+              "estimated": 0,
+              "missing": 0
+            }
+          }
+        }
+      }
+    },
+    "output_distributions": {
+      "phase_a_requests": {
+        "observations": 10000,
+        "known": 10000,
+        "missing": 0,
+        "output_tokens_known": 7059225,
+        "mean": 705.9225,
+        "p50": 483,
+        "p90": 897,
+        "p95": 1120,
+        "p99": 12288,
+        "max": 12288,
+        "histogram": [
+          51,
+          247,
+          855,
+          4426,
+          3758,
+          491,
+          19,
+          0,
+          2,
+          151,
+          0,
+          0
+        ],
+        "histogram_bins": [
+          "[0,64)",
+          "[64,128)",
+          "[128,256)",
+          "[256,512)",
+          "[512,1024)",
+          "[1024,2048)",
+          "[2048,4096)",
+          "[4096,8192)",
+          "[8192,12288)",
+          "[12288,16384)",
+          "[16384,32768)",
+          "[32768,+inf)"
+        ]
+      },
+      "phase_a_per_question": {
+        "observations": 10000,
+        "known": 10000,
+        "missing": 0,
+        "output_tokens_known": 7059225,
+        "mean": 705.9225,
+        "p50": 483,
+        "p90": 897,
+        "p95": 1120,
+        "p99": 12288,
+        "max": 12288,
+        "histogram": [
+          51,
+          247,
+          855,
+          4426,
+          3758,
+          491,
+          19,
+          0,
+          2,
+          151,
+          0,
+          0
+        ],
+        "histogram_bins": [
+          "[0,64)",
+          "[64,128)",
+          "[128,256)",
+          "[256,512)",
+          "[512,1024)",
+          "[1024,2048)",
+          "[2048,4096)",
+          "[4096,8192)",
+          "[8192,12288)",
+          "[12288,16384)",
+          "[16384,32768)",
+          "[32768,+inf)"
+        ]
+      },
+      "initial_formal_per_question": {
+        "observations": 10000,
+        "known": 10000,
+        "missing": 0,
+        "output_tokens_known": 7059435,
+        "mean": 705.9435,
+        "p50": 483,
+        "p90": 897,
+        "p95": 1120,
+        "p99": 12288,
+        "max": 12288,
+        "histogram": [
+          50,
+          248,
+          855,
+          4426,
+          3758,
+          491,
+          19,
+          0,
+          2,
+          151,
+          0,
+          0
+        ],
+        "histogram_bins": [
+          "[0,64)",
+          "[64,128)",
+          "[128,256)",
+          "[256,512)",
+          "[512,1024)",
+          "[1024,2048)",
+          "[2048,4096)",
+          "[4096,8192)",
+          "[8192,12288)",
+          "[12288,16384)",
+          "[16384,32768)",
+          "[32768,+inf)"
+        ]
+      },
+      "end_to_end_per_question": {
+        "observations": 10000,
+        "known": 10000,
+        "missing": 0,
+        "output_tokens_known": 7883721,
+        "mean": 788.3721,
+        "p50": 484,
+        "p90": 916,
+        "p95": 1154,
+        "p99": 13076,
+        "max": 28681,
+        "histogram": [
+          50,
+          244,
+          856,
+          4410,
+          3715,
+          529,
+          36,
+          1,
+          3,
+          116,
+          40,
+          0
+        ],
+        "histogram_bins": [
+          "[0,64)",
+          "[64,128)",
+          "[128,256)",
+          "[256,512)",
+          "[512,1024)",
+          "[1024,2048)",
+          "[2048,4096)",
+          "[4096,8192)",
+          "[8192,12288)",
+          "[12288,16384)",
+          "[16384,32768)",
+          "[32768,+inf)"
+        ]
+      },
+      "supplement_requests": {
+        "observations": 347,
+        "known": 347,
+        "missing": 0,
+        "output_tokens_known": 824286,
+        "mean": 2375.463976945245,
+        "p50": 773,
+        "p90": 12288,
+        "p95": 12288,
+        "p99": 12288,
+        "max": 12288,
+        "histogram": [
+          20,
+          2,
+          10,
+          51,
+          152,
+          53,
+          0,
+          13,
+          1,
+          45,
+          0,
+          0
+        ],
+        "histogram_bins": [
+          "[0,64)",
+          "[64,128)",
+          "[128,256)",
+          "[256,512)",
+          "[512,1024)",
+          "[1024,2048)",
+          "[2048,4096)",
+          "[4096,8192)",
+          "[8192,12288)",
+          "[12288,16384)",
+          "[16384,32768)",
+          "[32768,+inf)"
+        ]
+      }
+    },
+    "transport_by_stage": {
+      "phase_a": {
+        "requests": 10000,
+        "http_status_counts": {
+          "200": 10000
+        },
+        "finish_reason_counts": {
+          "stop": 9849,
+          "length": 151
+        },
+        "transport_retries": null,
+        "partial_responses": null
+      },
+      "phase_b": {
+        "requests": 18,
+        "http_status_counts": {
+          "200": 18
+        },
+        "finish_reason_counts": {
+          "stop": 18
+        },
+        "transport_retries": null,
+        "partial_responses": null
+      },
+      "independent_supplement": {
+        "requests": 347,
+        "http_status_counts": {
+          "200": 347
+        },
+        "finish_reason_counts": {
+          "stop": 289,
+          "length": 58
+        },
+        "transport_retries": null,
+        "partial_responses": null
+      }
+    },
+    "output_by_question_status": {
+      "initial_status": {
+        "correct": {
+          "questions": 6270,
+          "original_requests": 6270,
+          "original_input_tokens": 2139199,
+          "original_output_tokens": 2902172,
+          "original_mean_output_tokens_per_question": 462.8663476874003,
+          "original_output_share": 0.411105421326211
+        },
+        "incorrect": {
+          "questions": 2832,
+          "original_requests": 2832,
+          "original_input_tokens": 962735,
+          "original_output_tokens": 1763716,
+          "original_mean_output_tokens_per_question": 622.7810734463277,
+          "original_output_share": 0.24983812443913714
+        },
+        "anomaly": {
+          "questions": 898,
+          "original_requests": 916,
+          "original_input_tokens": 288389,
+          "original_output_tokens": 2393547,
+          "original_mean_output_tokens_per_question": 2665.4198218262804,
+          "original_output_share": 0.3390564542346519
+        }
+      },
+      "final_status": {
+        "correct": {
+          "questions": 6757,
+          "end_to_end_requests": 6908,
+          "end_to_end_input_tokens": 2362295,
+          "end_to_end_output_tokens": 4319970,
+          "end_to_end_mean_output_tokens_per_question": 639.332544028415,
+          "end_to_end_output_share": 0.5479607916109664
+        },
+        "incorrect": {
+          "questions": 3243,
+          "end_to_end_requests": 3457,
+          "end_to_end_input_tokens": 1203990,
+          "end_to_end_output_tokens": 3563751,
+          "end_to_end_mean_output_tokens_per_question": 1098.9056429232191,
+          "end_to_end_output_share": 0.45203920838903355
+        }
+      }
+    },
+    "budget_limit": {
+      "phase_a": {
+        "total_physical_requests": 10000,
+        "unique_questions_in_scope": 10000,
+        "requests_at_limit": 151,
+        "request_fraction": 0.0151,
+        "unique_questions_at_limit": 151,
+        "question_fraction_in_scope": 0.0151,
+        "question_fraction_of_test": 0.0151,
+        "requests_with_unknown_limit_status": 0,
+        "input_tokens_on_at_limit_requests": 42618,
+        "output_tokens_on_at_limit_requests": 1855488,
+        "output_fraction_in_scope": 0.26284585064224475,
+        "initial_status": {
+          "correct": 0,
+          "incorrect": 0,
+          "anomaly": 151
+        },
+        "final_status": {
+          "correct": 70,
+          "incorrect": 81,
+          "anomaly": 0
+        }
+      },
+      "phase_b": {
+        "total_physical_requests": 18,
+        "unique_questions_in_scope": 18,
+        "requests_at_limit": 0,
+        "request_fraction": 0.0,
+        "unique_questions_at_limit": 0,
+        "question_fraction_in_scope": 0.0,
+        "question_fraction_of_test": 0.0,
+        "requests_with_unknown_limit_status": 0,
+        "input_tokens_on_at_limit_requests": 0,
+        "output_tokens_on_at_limit_requests": 0,
+        "output_fraction_in_scope": 0.0,
+        "initial_status": {
+          "correct": 0,
+          "incorrect": 0,
+          "anomaly": 0
+        },
+        "final_status": {
+          "correct": 0,
+          "incorrect": 0,
+          "anomaly": 0
+        }
+      },
+      "independent_supplement": {
+        "total_physical_requests": 347,
+        "unique_questions_in_scope": 273,
+        "requests_at_limit": 58,
+        "request_fraction": 0.16714697406340057,
+        "unique_questions_at_limit": 45,
+        "question_fraction_in_scope": 0.16483516483516483,
+        "question_fraction_of_test": 0.0045,
+        "requests_with_unknown_limit_status": 0,
+        "input_tokens_on_at_limit_requests": 28255,
+        "output_tokens_on_at_limit_requests": 606208,
+        "output_fraction_in_scope": 0.7354340605081247,
+        "initial_status": {
+          "correct": 0,
+          "incorrect": 0,
+          "anomaly": 45
+        }
+      },
+      "end_to_end": {
+        "total_physical_requests": 10365,
+        "unique_questions_in_scope": 10000,
+        "requests_at_limit": 209,
+        "request_fraction": 0.020164013506994694,
+        "unique_questions_at_limit": 156,
+        "question_fraction_in_scope": 0.0156,
+        "question_fraction_of_test": 0.0156,
+        "requests_with_unknown_limit_status": 0,
+        "input_tokens_on_at_limit_requests": 70873,
+        "output_tokens_on_at_limit_requests": 2461696,
+        "output_fraction_in_scope": 0.31225052231046735,
+        "initial_status": {
+          "correct": 0,
+          "incorrect": 0,
+          "anomaly": 156
+        },
+        "final_status": {
+          "correct": 74,
+          "incorrect": 82,
+          "anomaly": 0
+        },
+        "final_status_by_answer_source": {
+          "supplemental_retest_round1": {
+            "correct": 58,
+            "incorrect": 52
+          },
+          "supplemental_retest_round2": {
+            "correct": 15,
+            "incorrect": 17
+          },
+          "supplemental_retest_round3": {
+            "correct": 1,
+            "incorrect": 13
+          }
+        },
+        "end_to_end_output_tokens_for_capped_questions": 2593839,
+        "end_to_end_output_fraction_for_capped_questions": 0.3290120236370617,
+        "end_to_end_requests_for_capped_questions": 372
+      }
+    },
+    "long_tail": {
+      "phase_a_per_question": {
+        "max": 12288,
+        "p99": 12288,
+        "note": "See full nearest-rank statistics and histogram in output_distributions."
+      },
+      "end_to_end_per_question": {
+        "max": 28681,
+        "p99": 13076,
+        "note": "See full nearest-rank statistics and histogram in output_distributions."
+      }
+    },
+    "recovery": {
+      "by_source": {
+        "original_response_recovery": {
+          "new_valid": 625,
+          "new_correct": 364,
+          "additional_physical_requests": 0,
+          "additional_output_tokens": 0,
+          "output_tokens_per_new_correct": 0.0
+        },
+        "supplemental_independent_response": {
+          "new_valid": 273,
+          "new_correct": 123,
+          "additional_physical_requests": 347,
+          "additional_output_tokens": 824286,
+          "output_tokens_per_new_correct": 6701.512195121952
+        }
+      },
+      "independent_supplement_by_round": {
+        "1": {
+          "physical_requests": 273,
+          "unique_questions": 273,
+          "input_tokens": 120065,
+          "output_tokens": 733587,
+          "input_coverage": {
+            "measured": 273,
+            "reconstructed": 0,
+            "estimated": 0,
+            "missing": 0
+          },
+          "output_coverage": {
+            "measured": 273,
+            "reconstructed": 0,
+            "estimated": 0,
+            "missing": 0
+          },
+          "new_valid_adopted": 216,
+          "new_correct_adopted": 103,
+          "output_tokens_per_new_correct": 7122.203883495145
+        },
+        "2": {
+          "physical_requests": 57,
+          "unique_questions": 57,
+          "input_tokens": 45565,
+          "output_tokens": 90379,
+          "input_coverage": {
+            "measured": 57,
+            "reconstructed": 0,
+            "estimated": 0,
+            "missing": 0
+          },
+          "output_coverage": {
+            "measured": 57,
+            "reconstructed": 0,
+            "estimated": 0,
+            "missing": 0
+          },
+          "new_valid_adopted": 40,
+          "new_correct_adopted": 19,
+          "output_tokens_per_new_correct": 4756.789473684211
+        },
+        "3": {
+          "physical_requests": 17,
+          "unique_questions": 17,
+          "input_tokens": 10332,
+          "output_tokens": 320,
+          "input_coverage": {
+            "measured": 17,
+            "reconstructed": 0,
+            "estimated": 0,
+            "missing": 0
+          },
+          "output_coverage": {
+            "measured": 17,
+            "reconstructed": 0,
+            "estimated": 0,
+            "missing": 0
+          },
+          "new_valid_adopted": 17,
+          "new_correct_adopted": 1,
+          "output_tokens_per_new_correct": 320.0
+        }
+      },
+      "total_new_valid": 898,
+      "total_new_correct": 487
+    },
+    "controlled_details": {
+      "publication": "Aggregate-only public report. Item-level questions, gold keys, raw responses and private controlled CSV files are deliberately not uploaded."
+    }
   }
 }
